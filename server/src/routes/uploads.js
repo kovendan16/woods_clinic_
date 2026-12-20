@@ -10,7 +10,7 @@ const router = Router();
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  limits: { fileSize: (process.env.VERCEL ? 4 : 5) * 1024 * 1024, files: 1 }, // Vercel accepts about 4.5 MB per request
   fileFilter: (req, file, cb) => (ALLOWED.includes(file.mimetype) ? cb(null, true) : cb(new HttpError(400, 'Please upload a JPG, PNG, WebP, GIF or AVIF image.')))
 });
 

@@ -8,29 +8,53 @@
  * request cannot be replayed. This hides passwords from DevTools, saved HAR files and
  * proxy logs; HTTPS is still what protects them on the network.
  *
- * Keys live in memory and change on each restart (a page open across a restart just
- * fetches a new key). Run a single server process, or nonces will not be shared.
+ * The key pair and the one-time nonces are kept in MongoDB, so every server copy
+ * (several at once on Vercel) uses the same key and a nonce works only once overall.
  */
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 
 const NONCE_TTL_MS = 5 * 60 * 1000;
-const MAX_NONCES = 10000;
 
-const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-const publicKeyB64 = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
-const nonces = new Map(); // nonce -> expiry time
+let keysP = null;
+function keys() {
+  if (!keysP) {
+    keysP = (async () => {
+      const col = mongoose.connection.db.collection('appkeys');
+      let doc = await col.findOne({ _id: 'login-rsa' });
+      if (!doc) {
+        const kp = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+        doc = {
+          _id: 'login-rsa',
+          publicKey: kp.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+          privateKey: kp.privateKey.export({ type: 'pkcs8', format: 'pem' }),
+          createdAt: new Date()
+        };
+        try { await col.insertOne(doc); } catch { doc = await col.findOne({ _id: 'login-rsa' }); } // another copy made it first
+      }
+      return { publicKeyB64: doc.publicKey, privateKey: crypto.createPrivateKey(doc.privateKey) };
+    })().catch((e) => { keysP = null; throw e; });
+  }
+  return keysP;
+}
 
-export function issueChallenge() {
-  const now = Date.now();
-  if (nonces.size >= MAX_NONCES) for (const [n, exp] of nonces) if (exp < now) nonces.delete(n);
-  if (nonces.size >= MAX_NONCES) nonces.delete(nonces.keys().next().value); // oldest
+let indexed = false;
+const nonceCol = () => {
+  const col = mongoose.connection.db.collection('loginnonces');
+  if (!indexed) { indexed = true; col.createIndex({ exp: 1 }, { expireAfterSeconds: 0 }).catch(() => { indexed = false; }); }
+  return col;
+};
+
+export async function issueChallenge() {
+  const { publicKeyB64 } = await keys();
   const nonce = crypto.randomBytes(18).toString('base64url');
-  nonces.set(nonce, now + NONCE_TTL_MS);
+  await nonceCol().insertOne({ _id: nonce, exp: new Date(Date.now() + NONCE_TTL_MS) });
   return { publicKey: publicKeyB64, nonce, expiresIn: NONCE_TTL_MS / 1000, alg: 'RSA-OAEP-256+A256GCM' };
 }
 
-function open(sealed) {
+async function open(sealed) {
+  const { privateKey } = await keys();
   const k = Buffer.from(String(sealed.k || ''), 'base64');
   const iv = Buffer.from(String(sealed.iv || ''), 'base64');
   const c = Buffer.from(String(sealed.c || ''), 'base64');
@@ -40,9 +64,9 @@ function open(sealed) {
   decipher.setAuthTag(c.subarray(c.length - 16)); // WebCrypto puts the tag at the end
   const plain = Buffer.concat([decipher.update(c.subarray(0, c.length - 16)), decipher.final()]).toString('utf8');
   const { nonce, fields } = JSON.parse(plain);
-  const exp = nonces.get(nonce);
-  nonces.delete(nonce); // single use, even if expired
-  if (!exp || exp < Date.now()) throw new Error('expired or reused nonce');
+  const used = await nonceCol().findOneAndDelete({ _id: String(nonce) }); // single use, even if expired
+  const exp = used?.exp || used?.value?.exp; // driver 6 returns the document, older drivers { value }
+  if (!exp || new Date(exp).getTime() < Date.now()) throw new Error('expired or reused nonce');
   if (!fields || typeof fields !== 'object') throw new Error('no fields');
   return fields;
 }
@@ -53,11 +77,11 @@ function open(sealed) {
  * in production such requests are refused.
  */
 export function unseal(hasPlainSecret) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const b = req.body || {};
     if (b.sealed) {
       try {
-        const fields = open(b.sealed);
+        const fields = await open(b.sealed);
         const { sealed, ...rest } = b; // eslint-disable-line no-unused-vars
         req.body = { ...rest, ...fields };
         return next();

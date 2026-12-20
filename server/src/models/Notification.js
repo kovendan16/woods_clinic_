@@ -32,7 +32,10 @@ export async function notify({ type, title, body, appointment, actor, actorId, p
       appointment, actor, link: link || `/admin/appointments${q}`, readBy: actorId ? [actorId] : []
     });
     publish(doc, actorId); // open admin tabs: instantly, with sound
-    pushNotification(doc, actorId); // phones/computers with the site closed (runs in the background)
+    // Phones/computers with the site closed. On Vercel the function may stop right after the reply,
+    // so wait for the push to be sent there; elsewhere it runs in the background.
+    const pushing = pushNotification(doc, actorId);
+    if (process.env.VERCEL) await pushing;
   } catch (e) {
     console.error('[notify] failed:', e.message);
   }

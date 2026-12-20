@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +18,11 @@ export const env = {
   // Private patient files (never served statically). Use a persistent disk in production.
   filesDir: process.env.FILES_DIR ? path.resolve(process.env.FILES_DIR) : path.join(SERVER_ROOT, 'storage', 'appointment-files'),
   clientDist: path.resolve(SERVER_ROOT, '..', 'client', 'dist'),
+  // The page template. On Vercel the build renames index.html to _shell.html so every page goes through the server.
+  get shellFile() {
+    const dir = path.resolve(SERVER_ROOT, '..', 'client', 'dist');
+    return fs.existsSync(path.join(dir, '_shell.html')) ? path.join(dir, '_shell.html') : path.join(dir, 'index.html');
+  },
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,
     apiKey: process.env.CLOUDINARY_API_KEY,

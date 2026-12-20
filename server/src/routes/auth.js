@@ -14,10 +14,10 @@ const keyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHea
   message: { error: 'Too many requests. Please wait a few minutes.' } });
 
 /** Public key + one-time nonce for encrypting a password in the browser. */
-router.get('/login-key', keyLimiter, (req, res) => {
+router.get('/login-key', keyLimiter, asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json(issueChallenge());
-});
+  res.json(await issueChallenge());
+}));
 
 // Passwords arrive encrypted ({ sealed }); plain ones are refused in production.
 router.use(unseal((b) => Boolean(b.password || b.currentPassword || b.newPassword)));

@@ -5,7 +5,8 @@ import Icon from '../components/Icons.jsx';
 import { todayISO } from '../components/booking.js';
 import { useToast } from './ui.jsx';
 
-const POLL_MS = 60000; // backup only: the live stream delivers updates instantly
+const POLL_MS = 60000; // backup only while the live stream is connected
+const POLL_FALLBACK_MS = 15000; // hosts without live streams (Vercel): check every 15 seconds
 const Ctx = createContext({ summary: {}, refresh: () => {} });
 export const useNotify = () => useContext(Ctx);
 
@@ -84,12 +85,24 @@ const ALERT_TYPES = new Set(['booking', 'test']); // these get sound + pop-up; o
 export function NotifyProvider({ children }) {
   const [summary, setSummary] = useState({ newBookings: 0 });
   const [live, setLive] = useState(false);
+  const lastSeen = useRef(null); // newest notification seen, to alert on new bookings when checking by timer
   const baseTitle = useRef(document.title);
   const toast = useToast();
 
+  const liveRef = useRef(false);
   const refresh = useCallback(async () => {
-    try { setSummary(await api(`/notifications/summary?today=${todayISO()}`)); } catch { /* signed out or offline */ }
-  }, []);
+    try {
+      const s = await api(`/notifications/summary?today=${todayISO()}`);
+      setSummary(s);
+      const id = s.latest?._id || '';
+      // Without the live stream, a booking that arrived since the last check gets the chime + pop-up here.
+      if (!liveRef.current && lastSeen.current !== null && id && id !== lastSeen.current && s.latest.type === 'booking') {
+        playChime();
+        toast(`🔔 ${s.latest.title}${s.latest.body ? ` · ${s.latest.body}` : ''}`);
+      }
+      lastSeen.current = id;
+    } catch { /* signed out or offline */ }
+  }, [toast]);
 
   // Browsers only allow sound after the person has clicked somewhere on the page once.
   useEffect(() => {
@@ -101,16 +114,18 @@ export function NotifyProvider({ children }) {
 
   useEffect(() => {
     refresh();
-    const t = setInterval(refresh, POLL_MS);
+    let t = setInterval(refresh, POLL_FALLBACK_MS);
+    const pace = (isLive) => { liveRef.current = isLive; setLive(isLive); clearInterval(t); t = setInterval(refresh, isLive ? POLL_MS : POLL_FALLBACK_MS); };
     const onFocus = () => refresh();
     window.addEventListener('focus', onFocus);
 
     const es = new EventSource('/api/notifications/stream');
-    es.onopen = () => setLive(true);
-    es.onerror = () => setLive(false); // the browser reconnects by itself
+    es.onopen = () => pace(true);
+    es.onerror = () => pace(false); // the browser reconnects by itself (or stops, on hosts without live streams)
     es.addEventListener('notification', (e) => {
       let n;
       try { n = JSON.parse(e.data); } catch { return; }
+      lastSeen.current = n.id;
       refresh();
       if (!ALERT_TYPES.has(n.type)) return;
       playChime();
@@ -203,7 +218,7 @@ export function NotifySettings() {
         <div role="dialog" aria-label="Notification settings" className="panel"
           style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', width: 'min(330px, 90vw)', padding: 14, zIndex: 70, boxShadow: '0 14px 36px rgba(20,50,30,.16)' }}>
           <strong style={{ display: 'block', marginBottom: 2 }}>Notifications</strong>
-          <p className="small muted" style={{ margin: '0 0 6px' }}>{live ? '● Live: new bookings appear instantly.' : 'Connecting… (counts still update every minute)'}</p>
+          <p className="small muted" style={{ margin: '0 0 6px' }}>{live ? '● Live: new bookings appear instantly.' : 'Checking for new bookings every 15 seconds.'}</p>
           <div style={{ ...row, borderTop: '1px solid var(--line)' }}>
             <span><span style={{ display: 'block', fontWeight: 500 }}>Sound</span><span className="small muted">Chime when a booking arrives</span></span>
             <button type="button" role="switch" aria-checked={sound} className="switch" onClick={toggleSound} aria-label="Sound"><span className="track"><span className="knob" /></span></button>

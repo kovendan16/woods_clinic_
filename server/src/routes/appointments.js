@@ -403,14 +403,14 @@ router.post('/bulk-delete', asyncHandler(async (req, res) => {
   if (ids.length > 1000) throw new HttpError(400, 'Delete at most 1000 appointments at a time.');
   const found = await Appointment.find({ _id: { $in: ids } }, '_id').lean();
   const { deletedCount } = await Appointment.deleteMany({ _id: { $in: found.map((a) => a._id) } });
-  await Promise.all(found.map((a) => fs.rm(apptDir(a._id), { recursive: true, force: true }).catch(() => {})));
+  await Promise.all(found.map((a) => removeApptFiles(a._id).catch(() => {})));
   res.json({ deleted: deletedCount });
 }));
 
 router.delete('/:id', asyncHandler(async (req, res) => {
   if (req.user.role !== 'admin') throw new HttpError(403, 'Only the admin can delete appointments.');
   const appt = await Appointment.findByIdAndDelete(req.params.id);
-  if (appt) await fs.rm(apptDir(appt._id), { recursive: true, force: true });
+  if (appt) await removeApptFiles(appt._id);
   res.json({ ok: true });
 }));
 
@@ -461,10 +461,18 @@ router.post('/:id/next', asyncHandler(async (req, res) => {
   res.status(201).json({ item: { ...next.toObject(), id: next._id }, whatsapp });
 }));
 
-// ---- Attached files (PDF / CSV, max 12 MB), kept on disk outside any public folder.
-const MAX_FILE_MB = 12;
+// ---- Attached files (PDF / CSV), kept privately in MongoDB (GridFS), never in a public folder.
+// Vercel accepts uploads up to about 4.5 MB, so the limit is 4 MB there and 12 MB elsewhere.
+export const MAX_FILE_MB = Number(process.env.FILE_MAX_MB) || (process.env.VERCEL ? 4 : 12);
 const MAX_FILES = 20;
-const apptDir = (id) => path.join(env.filesDir, String(id));
+const bucket = () => new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'apptfiles' });
+const fileKey = (apptId, stored) => `${apptId}/${stored}`;
+async function removeStoredFiles(filter) {
+  const b = bucket();
+  const found = await b.find(filter).toArray();
+  await Promise.all(found.map((x) => b.delete(x._id).catch(() => {})));
+}
+const removeApptFiles = (apptId) => removeStoredFiles({ 'metadata.appointment': String(apptId) });
 const fileUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_MB * 1024 * 1024, files: 1 },
@@ -487,8 +495,11 @@ router.post('/:id/files', receiveFile, asyncHandler(async (req, res) => {
   // Browsers send UTF-8 names that multer reads as latin1.
   const name = Buffer.from(req.file.originalname, 'latin1').toString('utf8').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(-150);
   const stored = `${crypto.randomUUID()}.${type}`;
-  await fs.mkdir(apptDir(appt._id), { recursive: true });
-  await fs.writeFile(path.join(apptDir(appt._id), stored), req.file.buffer);
+  await new Promise((resolve, reject) => {
+    const up = bucket().openUploadStream(fileKey(appt._id, stored), { metadata: { appointment: String(appt._id), name, kind: type } });
+    up.on('error', reject).on('finish', resolve);
+    up.end(req.file.buffer);
+  });
   appt.files.push({ name, stored, kind: type, size: req.file.size, uploadedBy: req.user.name, uploadedById: req.user._id });
   await appt.save();
   await notify({ type: 'file', appointment: appt._id, actor: req.user.name, actorId: req.user._id,
@@ -500,10 +511,22 @@ router.get('/:id/files/:fileId', asyncHandler(async (req, res) => {
   const appt = await findAppt(req.params.id);
   const file = appt.files.id(req.params.fileId);
   if (!file) throw new HttpError(404, 'File not found.');
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
-  res.download(path.join(apptDir(appt._id), file.stored), file.name, (err) => {
-    if (err && !res.headersSent) res.status(404).json({ error: 'The file is missing on the server.' });
+  const [stored] = await bucket().find({ filename: fileKey(appt._id, file.stored) }).limit(1).toArray();
+  if (!stored) {
+    // Files uploaded before the move to MongoDB are still on this computer's disk.
+    const legacy = path.join(env.filesDir, String(appt._id), file.stored);
+    try { await fs.access(legacy); } catch { throw new HttpError(404, 'The file is missing on the server.'); }
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+    return res.download(legacy, file.name);
+  }
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+    'Content-Type': file.kind === 'pdf' ? 'application/pdf' : 'text/csv; charset=utf-8',
+    'Content-Length': String(stored.length),
+    'Content-Disposition': `attachment; filename="${file.name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(file.name)}`
   });
+  bucket().openDownloadStream(stored._id).on('error', () => res.destroy()).pipe(res);
 }));
 
 router.delete('/:id/files/:fileId', asyncHandler(async (req, res) => {
@@ -511,7 +534,7 @@ router.delete('/:id/files/:fileId', asyncHandler(async (req, res) => {
   const file = appt.files.id(req.params.fileId);
   if (!file) throw new HttpError(404, 'File not found.');
   if (req.user.role !== 'admin' && !req.user._id.equals(file.uploadedById)) throw new HttpError(403, 'Only the admin or the person who uploaded it can delete this file.');
-  await fs.rm(path.join(apptDir(appt._id), file.stored), { force: true });
+  await removeStoredFiles({ filename: fileKey(appt._id, file.stored) });
   file.deleteOne();
   await appt.save();
   res.json({ files: appt.files });

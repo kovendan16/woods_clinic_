@@ -6,7 +6,7 @@ import { afterWhatsapp } from './whatsapp.js';
 import TimeSelect from '../components/TimeSelect.jsx';
 import { ageGender, genderOptions, serviceOptions, todayISO as today } from '../components/booking.js';
 
-const MAX_MB = 12;
+const MAX_MB = __FILE_MAX_MB__; // 4 MB on Vercel (its upload limit), 12 MB elsewhere
 const grid2 = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 };
 const inp = { minHeight: 40 };
 const size = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);

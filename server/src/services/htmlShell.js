@@ -35,7 +35,7 @@ const PAGE_META = {
 let template = null;
 async function loadTemplate() {
   if (template && env.isProd) return template;
-  template = await fs.readFile(path.join(env.clientDist, 'index.html'), 'utf8');
+  template = await fs.readFile(env.shellFile, 'utf8');
   return template;
 }
 

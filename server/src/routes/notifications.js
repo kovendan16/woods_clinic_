@@ -38,6 +38,8 @@ router.get('/summary', asyncHandler(async (req, res) => {
 
 /** Live stream (Server-Sent Events): a "notification" event the moment something happens. */
 router.get('/stream', (req, res) => {
+  // Vercel functions cannot keep a connection open; 204 tells the browser not to retry (it checks every 15 s instead).
+  if (process.env.VERCEL) return res.status(204).end();
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
   res.write('retry: 5000\n\n');
