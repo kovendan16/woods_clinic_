@@ -1,10 +1,27 @@
 import { useEffect, useState } from 'react';
 import Icon from './Icons.jsx';
 import { api, formatDate } from '../api.js';
-import { CLINIC, TIME_SLOTS } from '../data/site.js';
+import { CLINIC, TIME_SLOTS, waLink } from '../data/site.js';
 import { genderOptions, serviceOptions, todayISO, useBookingForm, useSlotAvailability } from './booking.js';
 
 const EMPTY = { name: '', phone: '+91 ', email: '', age: '', gender: '', consultationType: 'At the clinic', service: 'General consultation', date: '', time: '', reason: '', consent: false, website: '', extra: {} };
+/** The booking as a WhatsApp message to the clinic (the patient taps Send). */
+function bookingText(f) {
+  const lines = [
+    'Hello Woods Clinic, I have just requested an appointment on your website.',
+    '',
+    `Name: ${f.name}`,
+    `Phone: ${f.phone}`,
+    f.age || f.gender ? `Age / gender: ${[f.age, f.gender].filter(Boolean).join(' / ')}` : '',
+    `Service: ${f.service}`,
+    f.consultationType ? `Consultation: ${f.consultationType}` : '',
+    `Date: ${formatDate(f.date)}`,
+    `Time: ${f.time}`,
+    f.reason ? `Reason: ${f.reason}` : ''
+  ];
+  return lines.filter((l, i) => l || i === 1).join('\n');
+}
+
 const tick = { width: 20, height: 20, accentColor: 'var(--forest)', flex: 'none' };
 
 /**
@@ -40,6 +57,9 @@ export default function BookingForm({ defaultService, config, preview = false })
     try {
       await api('/appointments', { method: 'POST', body: f });
       setDone(true);
+      // Also send the request to the clinic on WhatsApp. If the browser blocks the new tab,
+      // the button on the thank-you screen does the same.
+      try { window.open(waLink(bookingText(f)), '_blank', 'noopener'); } catch { /* button below */ }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -147,7 +167,11 @@ export default function BookingForm({ defaultService, config, preview = false })
             <span style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--soft)', color: 'var(--forest)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={28} /></span>
             <h3 className="h3">Thank you, we have your request.</h3>
             <p className="muted">Requested: {formatDate(f.date)} at {f.time}. {form.successText}</p>
-            <button className="btn btn-outline" onClick={() => { setF({ ...EMPTY }); setDone(false); }}>Book another appointment</button>
+            <p className="small muted" style={{ margin: 0 }}>Please also send your request to us on WhatsApp so we can confirm it faster.</p>
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              <a className="btn btn-lime" href={waLink(bookingText(f))} target="_blank" rel="noreferrer">Send on WhatsApp<Icon name="arrow" size={16} /></a>
+              <button className="btn btn-outline" onClick={() => { setF({ ...EMPTY }); setDone(false); }}>Book another appointment</button>
+            </div>
           </div>
         ) : (
           <form onSubmit={submit} noValidate className="stack" style={{ gap: 18 }}>
