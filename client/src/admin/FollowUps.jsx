@@ -86,7 +86,7 @@ export default function FollowUps() {
     <>
       <PageHead title="Follow-ups" text="Keep track of return visits: who is coming back, who is overdue, and who has not rebooked." />
 
-      <div className="row" role="tablist" aria-label="Follow-up views" style={{ gap: 8 }}>
+      <div className="row fu-tabs" role="tablist" aria-label="Follow-up views" style={{ gap: 8 }}>
         {VIEWS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={view === k} className="mini" onClick={() => setView(k)}
             style={view === k ? { background: k === 'overdue' ? 'var(--danger)' : 'var(--forest)', color: '#fff', borderColor: k === 'overdue' ? 'var(--danger)' : 'var(--forest)', minHeight: 40 } : { minHeight: 40, ...(k === 'overdue' && data.counts.overdue ? { color: 'var(--danger)', borderColor: '#E3C5C0' } : {}) }}>
@@ -97,7 +97,7 @@ export default function FollowUps() {
       <p className="small muted" style={{ margin: 0 }}>{info[2]}</p>
 
       <div className="panel table-wrap">
-        <table className="t" style={{ minWidth: 960 }}>
+        <table className="t t-cards" style={{ '--tmin': '960px' }}>
           <thead>
             <tr>
               <th scope="col" style={{ width: '24%' }}>Patient</th>
@@ -108,23 +108,23 @@ export default function FollowUps() {
             </tr>
           </thead>
           <tbody>
-            {loading && data.items.length === 0 && <tr><td colSpan={5} className="muted">Loading…</td></tr>}
-            {!loading && data.items.length === 0 && <tr><td colSpan={5} className="muted">Nothing here right now.</td></tr>}
+            {loading && data.items.length === 0 && <tr><td colSpan={5} className="muted t-empty">Loading…</td></tr>}
+            {!loading && data.items.length === 0 && <tr><td colSpan={5} className="muted t-empty">Nothing here right now.</td></tr>}
             {data.items.map((a) => (
               <tr key={a.id}>
-                <td>
+                <td className="t-title">
                   <div style={{ fontWeight: 500 }}>{a.name}</div>
                   <div className="small muted">{a.phone}{ageGender(a) ? ` · ${ageGender(a)}` : ''}</div>
                 </td>
-                <td>
+                <td data-label={view === 'needs' ? 'Last visit' : 'Follow-up'}>
                   <div>{formatDate(a.date)} · {a.time}</div>
                   <div className="small" style={{ color: view === 'overdue' ? 'var(--danger)' : 'var(--muted)', fontWeight: view === 'overdue' ? 600 : 400 }}>{when(a.date, data.today)}{view !== 'needs' ? ` · ${a.service}` : ''}</div>
                 </td>
-                <td className="small">
+                <td className="small" data-label={view === 'needs' ? 'Service' : 'Previous visit'}>
                   {view === 'needs' ? a.service : a.previous ? <>{formatDate(a.previous.date)} · {a.previous.time}<div className="muted">{a.previous.service}</div></> : <span className="muted">—</span>}
                 </td>
-                <td><Status value={a.status} /></td>
-                <td style={{ textAlign: 'right' }}>
+                <td data-label="Status"><Status value={a.status} /></td>
+                <td className="t-actions" style={{ textAlign: 'right' }}>
                   {booking === a.id ? (
                     <BookFollowUp a={a} reschedule={view === 'overdue'} onCancel={() => setBooking(null)} onDone={() => { setBooking(null); load(); }} />
                   ) : (

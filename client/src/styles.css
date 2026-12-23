@@ -346,3 +346,30 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
 .ve .ve-embed:hover { border-color: var(--forest); }
 .ve .ve-embed-tag { display: block; font-size: 13px; font-weight: 700; color: var(--forest); margin-bottom: 6px; font-family: inherit; }
 .ve .ve-embed code { display: block; font-size: 12px; line-height: 1.5; color: #556; white-space: pre-wrap; word-break: break-all; max-height: 120px; overflow: hidden; }
+
+/* Admin tables that turn into stacked cards on phones (Follow-ups, Staff & users) */
+.t-cards { min-width: var(--tmin, 0); }
+@media (max-width: 760px) {
+  .table-wrap:has(> .t-cards) { overflow: visible; background: transparent; border: none; box-shadow: none; }
+  .t-cards { min-width: 0; border-spacing: 0; }
+  .t-cards, .t-cards tbody, .t-cards tr, .t-cards td { display: block; width: 100% !important; }
+  .t-cards thead { display: none; }
+  .t-cards tbody { display: grid; gap: 12px; }
+  .t-cards tr { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 0; }
+  .t-cards tbody tr:hover td { background: transparent; }
+  .t-cards td { border-bottom: none; padding: 6px 14px; text-align: left !important; }
+  .t-cards td[data-label] { display: grid; grid-template-columns: 100px 1fr; gap: 10px; align-items: center; }
+  .t-cards td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .t-cards td[data-label] > * { min-width: 0; }
+  .t-cards td.t-title { padding-top: 10px; padding-bottom: 8px; }
+  .t-cards td.t-check { position: absolute; top: 8px; right: 6px; width: auto !important; padding: 4px 8px; }
+  .t-cards tr:has(.t-check input) td.t-title { padding-right: 52px; }
+  .t-cards td.t-actions { border-top: 1px solid #ECEADF; margin-top: 6px; padding-top: 10px; padding-bottom: 8px; }
+  .t-cards td.t-actions .row, .t-cards td.t-actions form { justify-content: flex-start !important; }
+  .t-cards td.t-actions .mini { flex: 1 1 auto; min-height: 40px; }
+  .t-cards td.t-actions input, .t-cards td.t-actions select { flex: 1 1 140px; width: auto !important; }
+  .t-cards td.t-empty { padding: 16px; }
+  .t-cards td .input { width: 100%; }
+  .fu-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .fu-tabs > button { flex: none; }
+}

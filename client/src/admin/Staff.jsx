@@ -255,7 +255,7 @@ export default function Staff() {
         <button className="mini danger" disabled={!!bulkBusy} onClick={bulkRemove}>{bulkBusy === 'delete' ? 'Removing…' : `Remove selected (${bulk.count})`}</button>
       </BulkBar>
       <div className="panel table-wrap">
-        <table className="t" style={{ minWidth: 900 }}>
+        <table className="t t-cards" style={{ '--tmin': '900px' }}>
           <thead><tr><th scope="col" style={{ width: 40 }}><SelectBox label="Select all staff accounts" title="Select all (your own account is not included)" ref={bulk.headerRef} checked={bulk.all} disabled={!bulk.total} onChange={bulk.toggleAll} /></th><th scope="col" style={{ width: '27%' }}>Name</th><th scope="col" style={{ width: '14%' }}>Role</th><th scope="col" style={{ width: '27%' }}>Can manage</th><th scope="col" style={{ width: '12%' }}>Status</th><th scope="col" style={{ width: '20%', textAlign: 'right' }}>Actions</th></tr></thead>
           <tbody>
             {items.map((u) => {
@@ -263,22 +263,22 @@ export default function Staff() {
               const locked = u.role === 'admin' && me.role !== 'admin';
               return (
                 <tr key={u.id} style={bulk.has(u.id) ? { background: '#FFF8F6' } : undefined}>
-                  <td>{canPick(u) && <SelectBox label={`Select ${u.name}`} checked={bulk.has(u.id)} onChange={() => bulk.toggle(u.id)} />}</td>
-                  <td><div className="row" style={{ gap: 12, flexWrap: 'nowrap' }}><span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--forest)', color: '#fff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{u.name.charAt(0)}</span><div><div style={{ fontWeight: 500 }}>{u.name}{self ? ' (you)' : ''}</div><div className="small muted">{u.email}</div></div></div></td>
-                  <td>
+                  <td className="t-check">{canPick(u) && <SelectBox label={`Select ${u.name}`} checked={bulk.has(u.id)} onChange={() => bulk.toggle(u.id)} />}</td>
+                  <td className="t-title"><div className="row" style={{ gap: 12, flexWrap: 'nowrap' }}><span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--forest)', color: '#fff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>{u.name.charAt(0)}</span><div><div style={{ fontWeight: 500 }}>{u.name}{self ? ' (you)' : ''}</div><div className="small muted">{u.email}</div></div></div></td>
+                  <td data-label="Role">
                     <select className="input" aria-label={`Role for ${u.name}`} style={{ minHeight: 36, fontSize: 13 }} value={u.role} disabled={self || locked}
                       onChange={(e) => patch(u, { role: e.target.value }, 'Role updated')}>
                       {(u.role === 'admin' ? ROLES : roles).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   </td>
-                  <td>
+                  <td data-label="Can manage">
                     {u.role === 'admin' ? <span className="small muted">Everything</span> : (
                       <PermPicker small label={`Can manage for ${u.name}`} value={u.permissions}
                         onChange={(p) => { setItems((list) => list.map((x) => (x.id === u.id ? { ...x, permissions: p } : x))); patch(u, { permissions: p }); }} />
                     )}
                   </td>
-                  <td><Switch checked={u.active} label={`Account active for ${u.name}`} on="Active" off="Inactive" onChange={(v) => (self || locked ? null : patch(u, { active: v }, v ? 'Account switched on' : 'Account switched off'))} /></td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td data-label="Status"><Switch checked={u.active} label={`Account active for ${u.name}`} on="Active" off="Inactive" onChange={(v) => (self || locked ? null : patch(u, { active: v }, v ? 'Account switched on' : 'Account switched off'))} /></td>
+                  <td className="t-actions" style={{ textAlign: 'right' }}>
                     <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                       {!locked && <button className="mini" onClick={() => { setResetFor(u); setNewPass(''); }}>Reset password</button>}
                       {!self && !locked && <button className="mini danger" onClick={() => remove(u)}>Remove</button>}
