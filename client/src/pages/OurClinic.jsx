@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icons.jsx';
 import useTitle from '../components/useTitle.js';
-import { CLINIC, DOCTOR, IMG, SERVICES } from '../data/site.js';
+import { CLINIC, DOCTOR, IMG, SERVICES, GOOGLE_PLACE } from '../data/site.js';
 
 const STEPS = [
   ['Book your visit', 'Choose a date and time online, call us or send a WhatsApp message. We confirm every booking with you.'],
@@ -112,7 +112,7 @@ export default function OurClinic() {
       <section className="wrap" style={{ paddingTop: 'clamp(48px, 6vw, 80px)', paddingBottom: 48 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
           <div className="card" style={{ flex: '1.4 1 420px', overflow: 'hidden', minHeight: 320 }}>
-            <iframe title="Map to Woods Clinic" src={`https://www.google.com/maps?q=${encodeURIComponent('2nd Trust Main Rd, Mandavelipakkam, Chennai 600028')}&output=embed`} style={{ border: 0, width: '100%', height: '100%', minHeight: 320 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+            <iframe title="Map to Woods Clinic" src={`https://www.google.com/maps?q=${encodeURIComponent(GOOGLE_PLACE)}&output=embed`} style={{ border: 0, width: '100%', height: '100%', minHeight: 320 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
           </div>
           <div className="card stack" style={{ flex: '1 1 300px', padding: 28, gap: 14, background: 'var(--soft)', borderColor: 'var(--soft)' }}>
             <h2 className="h3">Come and see us</h2>

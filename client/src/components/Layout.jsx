@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Icon from './Icons.jsx';
 import InstallButton from './InstallButton.jsx';
-import { CLINIC, IMG, SERVICES } from '../data/site.js';
+import { CLINIC, IMG, SERVICES, GOOGLE_PLACE } from '../data/site.js';
 
 const NAV = [
   ['/', 'Home'],
@@ -144,7 +144,7 @@ export function Footer() {
               <li className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><Icon name="clock" size={15} />{CLINIC.hours}</li>
             </ul>
             <div className="footer-map">
-              <iframe title="Woods Clinic location on Google Maps" src={`https://www.google.com/maps?q=${encodeURIComponent('Woods Clinic, 2nd Trust Main Rd, Mandavelipakkam, Chennai 600028')}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+              <iframe title="Woods Clinic location on Google Maps" src={`https://www.google.com/maps?q=${encodeURIComponent(GOOGLE_PLACE)}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
             </div>
             <a href={CLINIC.maps} target="_blank" rel="noreferrer" className="row" style={{ gap: 6, marginTop: 10, fontSize: 14, textDecoration: 'underline' }}><Icon name="pin" size={14} />Get directions</a>
           </div>

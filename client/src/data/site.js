@@ -2,6 +2,10 @@
 /** WhatsApp chat link to the clinic with a message already filled in. */
 export const waLink = (text) => `https://wa.me/919361692951${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 
+// The clinic's Google Business listing (it is listed on Google as "WOODS").
+// For an exact link, open the listing on Google, press Share, copy the link and paste it in `reviews` below.
+export const GOOGLE_PLACE = 'WOODS, Dr Mercy Thomas, New No 123, 2nd Trust Main Rd, Mandavelipakkam, Raja Annamalaipuram, Chennai 600028';
+
 export const CLINIC = {
   name: 'Woods Clinic',
   phone: '+91 93616 92951',
@@ -15,8 +19,8 @@ export const CLINIC = {
   hoursShort: 'Mon – Sat, 9 am – 9:30 pm',
   instagram: 'https://instagram.com/dr.woodsclinic',
   youtube: 'https://youtube.com/@mercythomas7470',
-  reviews: 'https://g.co/kgs/AYyU3gC',
-  maps: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Woods Clinic, 2nd Trust Main Rd, Mandavelipakkam, Chennai 600028')
+  reviews: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(GOOGLE_PLACE),
+  maps: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(GOOGLE_PLACE)
 };
 
 export const DOCTOR = {

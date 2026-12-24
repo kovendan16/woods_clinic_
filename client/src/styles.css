@@ -465,3 +465,4 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
   .stat .ic { width: 34px; height: 34px; }
   .stat .v { font-size: 26px; }
 }
+.story-clamp { display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }

@@ -12,8 +12,33 @@ const WHY = [
   ['Online & In-Clinic Care', 'Consult online or visit us, Monday to Saturday, 9 am to 9:30 pm.']
 ];
 
-// Replace with real reviews, with each patient's permission.
-const STORIES = [1, 2, 3].map((i) => ({ id: i, text: '[Verified patient testimonial. Add a real review here with the patient\u2019s permission.]', name: '[Patient name]', service: '[Service]' }));
+// Reviews from the clinic's Google listing (5 stars each).
+/** Review text, shortened with a Read more toggle when it is long. */
+function StoryText({ text }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 300;
+  return (
+    <div style={{ flex: 1 }}>
+      <blockquote className={long && !open ? 'story-clamp' : undefined} style={{ margin: 0, fontStyle: 'italic', fontSize: 17, whiteSpace: 'pre-line' }}>{text}</blockquote>
+      {long && <button type="button" className="mini text" style={{ marginTop: 6, paddingLeft: 0 }} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Read more'}</button>}
+    </div>
+  );
+}
+
+const STORIES = [
+  {
+    id: 'gopal', name: 'Gopal Tamang', service: 'Back pain',
+    text: "I came to this clinic for severe back pain before 5 months. I couldn’t sit longer than 10min on the floor, but now am able to sit and get up so easily and do my work most comfortably. I don’t eat underground food for the past 8 months since…"
+  },
+  {
+    id: 'josan', name: 'A Josan', service: 'Flower medicine & acupuncture',
+    text: "We are very satisfied with the treatment given in the clinic. My son suffered from fits for 4 yrs. Had several problems and was weak. He had irregular bowel movements. After taking flower medicine and acupuncture treatment, he is completely…"
+  },
+  {
+    id: 'sam', name: 'Sam Josh', service: 'Physiotherapy',
+    text: "We have been taking physiotherapy for a patient with Parkinson’s disease, and we are very happy with the care and improvement. The treatment focused on improving posture, balance, strength, mobility, and overall stability. The exercises were given according to the patient’s condition, and we could see a positive difference over time.\n\nThe physiotherapist is very caring, friendly, patient, and approachable. She always interacts with the patient with a smile and makes them feel comfortable and motivated during the sessions. She also provides good guidance and support during home visits.\n\nI would definitely recommend this physiotherapy clinic to patients with Parkinson’s disease and other neurological conditions. If you or your loved one is facing mobility, balance, or posture-related difficulties, you can confidently approach this clinic for proper physiotherapy and rehabilitation support."
+  }
+];
 
 export default function Home() {
   useTitle('');
@@ -191,10 +216,13 @@ export default function Home() {
           <div ref={strip} className="video-strip" style={{ gridAutoColumns: 'minmax(min(320px, 85%), 1fr)' }}>
             {STORIES.map((s) => (
               <figure key={s.id} className="card" style={{ margin: 0, padding: 26, background: 'var(--ivory)', display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <span style={{ fontSize: 48, lineHeight: 0.6, color: 'var(--lime)', fontWeight: 900 }}>“</span>
-                <blockquote style={{ margin: 0, fontStyle: 'italic', fontSize: 17 }}>{s.text}</blockquote>
+                <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
+                  <span style={{ fontSize: 48, lineHeight: 0.6, color: 'var(--lime)', fontWeight: 900 }}>“</span>
+                  <span aria-label="5 out of 5 stars" style={{ color: '#F5B301', fontSize: 18, letterSpacing: 2 }}>★★★★★</span>
+                </div>
+                <StoryText text={s.text} />
                 <figcaption className="row" style={{ gap: 12, paddingTop: 16, borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
-                  <span><strong>{s.name}</strong><br /><span className="small muted">Patient</span></span><span className="chip">{s.service}</span>
+                  <span><strong>{s.name}</strong><br /><a className="small muted" href={CLINIC.reviews} target="_blank" rel="noreferrer">Google review</a></span><span className="chip">{s.service}</span>
                 </figcaption>
               </figure>
             ))}

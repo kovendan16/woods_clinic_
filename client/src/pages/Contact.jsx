@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icons.jsx';
 import BookingForm from '../components/BookingForm.jsx';
 import useTitle from '../components/useTitle.js';
-import { CLINIC } from '../data/site.js';
+import { CLINIC, GOOGLE_PLACE } from '../data/site.js';
 
 export default function Contact() {
   useTitle('Contact & Book an Appointment', 'Call, WhatsApp or visit Woods Clinic in Mandavelipakkam, Chennai, or request an appointment online.');
@@ -33,7 +33,7 @@ export default function Contact() {
       <section className="section" style={{ paddingBottom: 48 }}>
         <div className="wrap" style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
           <div className="card" style={{ flex: '1.4 1 420px', overflow: 'hidden', minHeight: 340 }}>
-            <iframe title="Map to Woods Clinic" src={`https://www.google.com/maps?q=${encodeURIComponent('2nd Trust Main Rd, Mandavelipakkam, Chennai 600028')}&output=embed`} style={{ border: 0, width: '100%', height: '100%', minHeight: 340 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+            <iframe title="Map to Woods Clinic" src={`https://www.google.com/maps?q=${encodeURIComponent(GOOGLE_PLACE)}&output=embed`} style={{ border: 0, width: '100%', height: '100%', minHeight: 340 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
           </div>
           <div className="card stack" style={{ flex: '1 1 300px', padding: 26, gap: 14 }}>
             <h2 className="h3">Getting here</h2>
