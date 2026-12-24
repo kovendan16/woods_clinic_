@@ -394,3 +394,19 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
   .notify-pop { position: fixed !important; top: 70px !important; left: 12px !important; right: 12px !important; width: auto !important; max-height: calc(100dvh - 90px); overflow-y: auto; }
   .notify-pop-actions .mini { flex: 1 1 140px; min-height: 42px; }
 }
+
+/* Admin top bar controls: one height, bell centred in its box */
+.admin-top-actions { align-items: center; }
+.admin-top-actions .top-ctl { min-height: 40px; height: 40px; padding: 0 14px; }
+.icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 12px; border: 1px solid #C9CDBE; background: #fff; color: var(--text); cursor: pointer; flex: none; }
+.icon-btn:hover { background: var(--ivory); }
+.icon-btn[aria-expanded="true"] { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(31,79,31,.12); }
+.icon-btn:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.icon-btn svg { display: block; }
+.icon-btn-dot { position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: #C9C9C0; box-shadow: 0 0 0 2px #fff; }
+.icon-btn-dot.on { background: #3BB54A; }
+.top-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--forest); color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+@media (max-width: 760px) {
+  .admin-top-actions .top-ctl { padding: 0 12px; font-size: 13px; }
+  .admin-top-actions .top-avatar { width: 36px; height: 36px; }
+}

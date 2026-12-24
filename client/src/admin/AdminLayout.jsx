@@ -77,10 +77,10 @@ function Shell() {
           <header className="admin-top">
             <span className="muted small admin-who">Signed in as <strong style={{ color: 'var(--text)' }}>{user.name}</strong> · {user.role}</span>
             <div className="row admin-top-actions" style={{ gap: 12 }}>
-              <InstallButton className="abtn secondary" label="Install app" style={{ minHeight: 38 }} />
+              <InstallButton className="abtn secondary top-ctl" label="Install app" />
               <NotifySettings />
-              <span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--forest)', color: '#fff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{user.name.charAt(0)}</span>
-              <button className="abtn secondary" style={{ minHeight: 38 }} onClick={async () => { await disablePush().catch(() => {}); await logout(); nav(user.role === 'admin' ? '/admin/login' : '/staff/login'); }}>Log out</button>
+              <span className="top-avatar" title={user.name} aria-hidden="true">{user.name.charAt(0)}</span>
+              <button className="abtn secondary top-ctl" onClick={async () => { await disablePush().catch(() => {}); await logout(); nav(user.role === 'admin' ? '/admin/login' : '/staff/login'); }}>Log out</button>
             </div>
           </header>
           <main className="admin-content"><Outlet /></main>

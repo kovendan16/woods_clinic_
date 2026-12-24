@@ -209,10 +209,10 @@ export function NotifySettings() {
   const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 4px' };
   return (
     <div ref={box} style={{ position: 'relative' }}>
-      <button type="button" className="abtn secondary" aria-haspopup="true" aria-expanded={open} aria-label="Notification settings" title="Notification settings"
-        onClick={() => setOpen(!open)} style={{ minHeight: 38, width: 42, padding: 0, position: 'relative' }}>
-        <Icon name="bell" size={18} />
-        <span aria-hidden="true" title={live ? 'Live' : 'Reconnecting'} style={{ position: 'absolute', top: 6, right: 7, width: 8, height: 8, borderRadius: '50%', background: live ? '#3BB54A' : '#C9C9C0', boxShadow: '0 0 0 2px #fff' }} />
+      <button type="button" className="icon-btn" aria-haspopup="true" aria-expanded={open} aria-label={`Notification settings (${live ? 'live' : 'reconnecting'})`} title="Notification settings"
+        onClick={() => setOpen(!open)}>
+        <Icon name="bell" size={20} />
+        <span aria-hidden="true" className={`icon-btn-dot${live ? ' on' : ''}`} />
       </button>
       {open && (
         <div role="dialog" aria-label="Notification settings" className="panel notify-pop"
