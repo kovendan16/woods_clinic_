@@ -46,9 +46,9 @@ function NavMenu({ label, items, active }) {
 
 export function Header() {
   const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
-  useEffect(() => setOpen(false), [pathname]);
-  const { hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
+  // Close the menu after any navigation, including same-page links such as /#services.
+  useEffect(() => setOpen(false), [pathname, hash, key]);
   const isActive = (to) => {
     if (to === '/#services') return pathname.startsWith('/services/') || (pathname === '/' && hash === '#services');
     if (to.includes('#')) return false;
@@ -87,7 +87,7 @@ export function Header() {
             <Icon name={open ? 'close' : 'menu'} />
           </button>
         </div>
-        <nav className={`mobile-nav${open ? ' open' : ''}`} aria-label="Mobile">
+        <nav className={`mobile-nav${open ? ' open' : ''}`} aria-label="Mobile" onClick={(e) => { if (e.target.closest('a')) setOpen(false); }}>
           {NAV.map(([to, label, children]) => (children
             ? <div key={to} className="mobile-group"><span>{label}</span>{children.map(([c, l]) => <Link key={c} to={c}>{l}</Link>)}</div>
             : <Link key={to} to={to}>{label}</Link>
