@@ -7,7 +7,7 @@ import TimeSelect from '../components/TimeSelect.jsx';
 import { ageGender, genderOptions, serviceOptions, todayISO as today } from '../components/booking.js';
 
 const MAX_MB = __FILE_MAX_MB__; // 4 MB on Vercel (its upload limit), 12 MB elsewhere
-const grid2 = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 };
+const grid2 = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 };
 const inp = { minHeight: 40 };
 const size = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const waLink = (phone) => `https://wa.me/${phone.replace(/\D/g, '')}`;
@@ -117,7 +117,7 @@ export default function AppointmentDetails({ a, user, form, onChanged }) {
   const linkStyle = { minHeight: 32, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' };
 
   return (
-    <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', padding: '4px 0 8px' }}>
+    <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', padding: '4px 0 8px' }}>
       <Section title={edit ? 'Edit appointment' : 'Patient & appointment'} right={!edit && <button className="mini" onClick={startEdit}>Edit</button>}>
         {edit ? (
           <form className="stack" style={{ gap: 8 }} onSubmit={saveEdit}>

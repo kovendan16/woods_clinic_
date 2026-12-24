@@ -310,7 +310,7 @@ export default function Appointments() {
 
       <div className="panel" style={{ padding: '10px 12px', display: onlyId ? 'none' : 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <span className="small muted" style={{ fontWeight: 600, marginRight: 4 }}>Date</span>
-        <div className="row" role="group" aria-label="Filter by date" style={{ gap: 6 }}>
+        <div className="row fu-tabs" role="group" aria-label="Filter by date" style={{ gap: 6 }}>
           {RANGES.map(([k, l]) => (
             <button key={k} className="mini" aria-pressed={range === k} onClick={() => setRange(k)}
               style={range === k ? { background: 'var(--forest)', color: '#fff', borderColor: 'var(--forest)' } : undefined}>{l}</button>
@@ -330,8 +330,8 @@ export default function Appointments() {
         </label>
       </div>
 
-      <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
-        <div className="row" role="tablist" aria-label="Filter appointments" style={{ gap: 8 }}>
+      <div className="row appt-bar" style={{ justifyContent: 'space-between', gap: 12 }}>
+        <div className="row fu-tabs" role="tablist" aria-label="Filter appointments" style={{ gap: 8 }}>
           {FILTERS.map((x) => (
             <button key={x} role="tab" aria-selected={filter === x} className="mini" onClick={() => setFilter(x)}
               style={filter === x ? { background: 'var(--forest)', color: '#fff', borderColor: 'var(--forest)', minHeight: 40 } : { minHeight: 40 }}>
@@ -339,7 +339,7 @@ export default function Appointments() {
             </button>
           ))}
         </div>
-        <input className="input" type="search" aria-label="Search appointments" placeholder="Search name, phone, service" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 280, minHeight: 42 }} />
+        <input type="search" aria-label="Search appointments" placeholder="Search name, phone, service" value={q} onChange={(e) => setQ(e.target.value)} className="input appt-search" style={{ maxWidth: 280, minHeight: 42 }} />
       </div>
 
       {isAdmin && selCount > 0 && (
@@ -354,23 +354,23 @@ export default function Appointments() {
       )}
 
       <div className="panel table-wrap">
-        <table className="t" style={{ minWidth: 1000 }}>
+        <table className="t t-cards" style={{ '--tmin': '1000px' }}>
           <thead><tr>{isAdmin && <th scope="col" style={{ width: 40 }}><input type="checkbox" ref={selectAllRef} aria-label="Select all appointments" title="Select all" checked={allSelected} disabled={!visibleIds.length} onChange={toggleAll} style={{ width: 18, height: 18, accentColor: 'var(--forest)', cursor: 'pointer' }} /></th>}<th scope="col" style={{ width: '20%' }}>Patient</th><th scope="col" style={{ width: '9%' }}>Age / Gender</th><th scope="col" style={{ width: '14%' }}>Service</th><th scope="col" style={{ width: '12%' }}>Date &amp; time</th><th scope="col" style={{ width: '9%' }}>Type</th><th scope="col" style={{ width: '11%' }}>Handled by</th><th scope="col" style={{ width: '9%' }}>Status</th><th scope="col" style={{ width: '16%', textAlign: 'right' }}>Actions</th></tr></thead>
           <tbody>
-            {loading && data.items.length === 0 && <tr><td colSpan={isAdmin ? 9 : 8} className="muted">Loading…</td></tr>}
-            {!loading && data.items.length === 0 && <tr><td colSpan={isAdmin ? 9 : 8} className="muted">No appointments found.</td></tr>}
+            {loading && data.items.length === 0 && <tr><td colSpan={isAdmin ? 9 : 8} className="muted t-empty">Loading…</td></tr>}
+            {!loading && data.items.length === 0 && <tr><td colSpan={isAdmin ? 9 : 8} className="muted t-empty">No appointments found.</td></tr>}
             {data.items.map((a) => (
               <Fragment key={a.id}>
               <tr style={selected.has(a.id) ? { background: '#FFF8F6' } : openId === a.id ? { background: 'var(--ivory)' } : undefined}>
-                {isAdmin && <td><input type="checkbox" aria-label={`Select appointment for ${a.name}`} checked={selected.has(a.id)} onChange={() => toggleOne(a.id)} style={{ width: 18, height: 18, accentColor: 'var(--forest)', cursor: 'pointer' }} /></td>}
-                <td><div style={{ fontWeight: 500 }}>{a.name}</div><div className="small muted"><a href={`https://wa.me/${a.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{a.phone}</a>{a.email ? ` · ${a.email}` : ''}</div>{a.reason && <div className="small muted" title={a.reason} style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.reason}</div>}</td>
-                <td>{ageGender(a) || <span className="muted">—</span>}</td>
-                <td>{a.service}</td>
-                <td><div>{formatDate(a.date)}</div><div className="small muted">{a.time}</div></td>
-                <td>{a.consultationType}</td>
-                <td>{a.handledBy || '—'}</td>
-                <td><Status value={a.status} />{a.followUpOf && <div className="small" style={{ marginTop: 4, color: 'var(--forest)', fontWeight: 600 }}>↻ Follow-up</div>}</td>
-                <td style={{ textAlign: 'right' }}>
+                {isAdmin && <td className="t-check"><input type="checkbox" aria-label={`Select appointment for ${a.name}`} checked={selected.has(a.id)} onChange={() => toggleOne(a.id)} style={{ width: 18, height: 18, accentColor: 'var(--forest)', cursor: 'pointer' }} /></td>}
+                <td className="t-title"><div style={{ fontWeight: 500 }}>{a.name}</div><div className="small muted"><a href={`https://wa.me/${a.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{a.phone}</a>{a.email ? ` · ${a.email}` : ''}</div>{a.reason && <div className="small muted" title={a.reason} style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.reason}</div>}</td>
+                <td data-label="Age / Gender">{ageGender(a) || <span className="muted">—</span>}</td>
+                <td data-label="Service">{a.service}</td>
+                <td data-label="Date & time"><div>{formatDate(a.date)} <span className="small muted">· {a.time}</span></div></td>
+                <td data-label="Type">{a.consultationType}</td>
+                <td data-label="Handled by">{a.handledBy || '—'}</td>
+                <td data-label="Status"><Status value={a.status} />{a.followUpOf && <div className="small" style={{ marginTop: 4, color: 'var(--forest)', fontWeight: 600 }}>↻ Follow-up</div>}</td>
+                <td className="t-actions" style={{ textAlign: 'right' }}>
                   <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                     <button className="mini" aria-expanded={openId === a.id} onClick={() => setOpenId(openId === a.id ? null : a.id)}>
                       {openId === a.id ? 'Hide' : 'Details'}{a.files?.length ? ` · ${a.files.length} file${a.files.length === 1 ? '' : 's'}` : ''}
@@ -383,7 +383,7 @@ export default function Appointments() {
                 </td>
               </tr>
               {openId === a.id && (
-                <tr><td colSpan={isAdmin ? 9 : 8} style={{ background: 'var(--ivory)', whiteSpace: 'normal' }}><AppointmentDetails a={a} user={user} form={bookingForm} onChanged={load} /></td></tr>
+                <tr className="t-detail"><td colSpan={isAdmin ? 9 : 8} style={{ background: 'var(--ivory)', whiteSpace: 'normal' }}><AppointmentDetails a={a} user={user} form={bookingForm} onChanged={load} /></td></tr>
               )}
               </Fragment>
             ))}

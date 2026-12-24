@@ -373,3 +373,14 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
   .fu-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   .fu-tabs > button { flex: none; }
 }
+
+/* Appointments page on phones */
+@media (max-width: 760px) {
+  .t-cards tr.t-detail { margin-top: -8px; border-top-left-radius: 0; border-top-right-radius: 0; background: var(--ivory); padding: 0; }
+  .t-cards tr.t-detail > td { padding: 12px; border-radius: 0 0 14px 14px; }
+  .t-cards tr.t-detail input, .t-cards tr.t-detail select, .t-cards tr.t-detail textarea { max-width: 100%; }
+  .appt-bar { flex-direction: column; align-items: stretch !important; }
+  .appt-bar .appt-search { max-width: none !important; width: 100%; }
+  .page-head > div:last-child, .page-head .row { flex-wrap: wrap; }
+  .page-head .abtn { flex: 1 1 auto; justify-content: center; }
+}
