@@ -16,9 +16,43 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,400&display=swap" rel="stylesheet" />
+    <style>
+      /* Preloader: shown until the page has loaded, then fades out */
+      #preloader { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #FAF9F2; transition: opacity .45s ease, visibility .45s ease; }
+      #preloader.done { opacity: 0; visibility: hidden; }
+      #preloader .pl-mark { position: relative; width: 104px; height: 104px; display: grid; place-items: center; }
+      #preloader .pl-mark img { width: 62px; height: auto; animation: pl-breathe 1.8s ease-in-out infinite; }
+      #preloader .pl-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #DDF5A5; border-top-color: #276B27; border-right-color: #8CC63F; animation: pl-spin 1s linear infinite; }
+      #preloader .pl-name { font: 700 20px/1.2 Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif; color: #263329; letter-spacing: .01em; }
+      #preloader .pl-name span { color: #276B27; }
+      #preloader .pl-tag { font: 400 13px/1.4 Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif; color: #6B776D; margin-top: -10px; }
+      @keyframes pl-spin { to { transform: rotate(360deg); } }
+      @keyframes pl-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+      @media (prefers-reduced-motion: reduce) { #preloader .pl-ring, #preloader .pl-mark img { animation-duration: 3s; } #preloader { transition: none; } }
+    </style>
     <!--HEAD_CODE-->
   </head>
   <body>
+    <div id="preloader" role="status" aria-live="polite" aria-label="Loading Woods Clinic">
+      <div class="pl-mark"><span class="pl-ring"></span><img src="/images/logo.png" alt="" width="62" height="62" /></div>
+      <div class="pl-name">Woods <span>Clinic</span></div>
+      <div class="pl-tag">Holistic care for body and mind</div>
+    </div>
+    <script>
+      (function () {
+        var el = document.getElementById('preloader');
+        if (!el) return;
+        var gone = false;
+        function hide() {
+          if (gone) return; gone = true;
+          el.classList.add('done');
+          setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 600);
+        }
+        // Hide once everything has loaded, but never keep visitors waiting more than 4 seconds.
+        if (document.readyState === 'complete') hide(); else window.addEventListener('load', hide);
+        setTimeout(hide, 4000);
+      })();
+    </script>
     <!--BODY_CODE-->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
