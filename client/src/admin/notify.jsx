@@ -215,7 +215,7 @@ export function NotifySettings() {
         <span aria-hidden="true" title={live ? 'Live' : 'Reconnecting'} style={{ position: 'absolute', top: 6, right: 7, width: 8, height: 8, borderRadius: '50%', background: live ? '#3BB54A' : '#C9C9C0', boxShadow: '0 0 0 2px #fff' }} />
       </button>
       {open && (
-        <div role="dialog" aria-label="Notification settings" className="panel"
+        <div role="dialog" aria-label="Notification settings" className="panel notify-pop"
           style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', width: 'min(330px, 90vw)', padding: 14, zIndex: 70, boxShadow: '0 14px 36px rgba(20,50,30,.16)' }}>
           <strong style={{ display: 'block', marginBottom: 2 }}>Notifications</strong>
           <p className="small muted" style={{ margin: '0 0 6px' }}>{live ? '● Live: new bookings appear instantly.' : 'Checking for new bookings every 15 seconds.'}</p>
@@ -227,7 +227,7 @@ export function NotifySettings() {
             <span><span style={{ display: 'block', fontWeight: 500 }}>Notifications on this device</span><span className="small muted">{supported ? 'Alerts even when the site is closed' : 'Not supported in this browser'}</span></span>
             <button type="button" role="switch" aria-checked={pushOn} className="switch" disabled={!supported || busy === 'push'} onClick={togglePush} aria-label="Notifications on this device" style={!supported ? { opacity: 0.45 } : undefined}><span className="track"><span className="knob" /></span></button>
           </div>
-          <div className="row" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+          <div className="row notify-pop-actions" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
             <button type="button" className="mini" disabled={busy === 'test'} onClick={test}>{busy === 'test' ? 'Sending…' : 'Send a test'}</button>
             <button type="button" className="mini" onClick={() => { setOpen(false); nav('/admin/appointments'); }}>Open appointments</button>
           </div>

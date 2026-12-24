@@ -75,8 +75,8 @@ function Shell() {
         </aside>
         <div className="admin-main">
           <header className="admin-top">
-            <span className="muted small">Signed in as <strong style={{ color: 'var(--text)' }}>{user.name}</strong> · {user.role}</span>
-            <div className="row" style={{ gap: 12 }}>
+            <span className="muted small admin-who">Signed in as <strong style={{ color: 'var(--text)' }}>{user.name}</strong> · {user.role}</span>
+            <div className="row admin-top-actions" style={{ gap: 12 }}>
               <InstallButton className="abtn secondary" label="Install app" style={{ minHeight: 38 }} />
               <NotifySettings />
               <span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--forest)', color: '#fff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{user.name.charAt(0)}</span>

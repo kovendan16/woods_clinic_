@@ -384,3 +384,13 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
   .page-head > div:last-child, .page-head .row { flex-wrap: wrap; }
   .page-head .abtn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* Admin top bar and notification panel on phones */
+@media (max-width: 760px) {
+  .admin-top { min-height: 0; padding: 10px 14px; gap: 8px; }
+  .admin-top .admin-who { width: 100%; }
+  .admin-top-actions { width: 100%; gap: 8px !important; justify-content: flex-end; }
+  .admin-top-actions > .abtn:first-child { margin-right: auto; }
+  .notify-pop { position: fixed !important; top: 70px !important; left: 12px !important; right: 12px !important; width: auto !important; max-height: calc(100dvh - 90px); overflow-y: auto; }
+  .notify-pop-actions .mini { flex: 1 1 140px; min-height: 42px; }
+}
