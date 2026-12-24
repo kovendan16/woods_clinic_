@@ -95,7 +95,7 @@ export default function BlogPost() {
           <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/">Home</Link> / <Link to="/blog">Blog</Link>{post.category ? <> / {post.category}</> : null}</nav>
           {post.category && <span className="chip" style={{ marginTop: 24 }}>{post.category}</span>}
           <h1 className="h1" style={{ marginTop: 16, fontSize: 'clamp(34px, 4.6vw, 54px)' }}>{post.title}</h1>
-          <div className="row" style={{ marginTop: 24, justifyContent: 'space-between', gap: 16 }}>
+          <div className="row post-meta" style={{ marginTop: 24, justifyContent: 'space-between', gap: 16 }}>
             <div><strong>{post.author}</strong><div className="small muted">{formatDate(post.publishedAt)} · {post.readTime}</div></div>
             <div className="row" style={{ gap: 8 }}>
               <a className="mini" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', color: 'var(--forest)' }} href={`https://wa.me/?text=${encodeURIComponent(`${post.title} ${url}`)}`} target="_blank" rel="noreferrer"><Icon name="chat" size={15} />Share</a>
@@ -104,7 +104,7 @@ export default function BlogPost() {
           </div>
         </header>
         <div style={{ maxWidth: 1080, margin: '40px auto 0', padding: '0 var(--pad)' }}>
-          <Cover src={post.cover} alt={post.coverAlt} eager style={{ borderRadius: 28, aspectRatio: post.cover ? '16 / 8' : '16 / 5' }} />
+          <Cover src={post.cover} alt={post.coverAlt} eager className="post-cover" style={{ borderRadius: 28, aspectRatio: post.cover ? '16 / 8' : '16 / 5' }} />
         </div>
         {post.tocItems?.length >= 2 && (
           <div style={{ maxWidth: 760, margin: '32px auto 0', padding: '0 var(--pad)' }}><TableOfContents items={post.tocItems} /></div>
@@ -114,7 +114,7 @@ export default function BlogPost() {
           <div style={{ maxWidth: 760, margin: '48px auto 0', padding: '0 var(--pad)' }}><Faq items={post.faq} /></div>
         )}
         <div style={{ maxWidth: 760, margin: '40px auto 0', padding: '0 var(--pad)' }}>
-          <div className="row" style={{ padding: 28, borderRadius: 24, background: 'var(--forest)', color: '#fff', justifyContent: 'space-between', gap: 16 }}>
+          <div className="row blog-cta" style={{ padding: 28, borderRadius: 24, background: 'var(--forest)', color: '#fff', justifyContent: 'space-between', gap: 16 }}>
             <div><strong style={{ fontSize: 20 }}>Have a question about this?</strong><div style={{ color: 'rgba(255,255,255,.85)' }}>Book a consultation with Dr Mercy Thomas.</div></div>
             <Link to="/contact#book" className="btn btn-lime btn-sm">Book a Consultation</Link>
           </div>
