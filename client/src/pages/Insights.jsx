@@ -69,7 +69,7 @@ export default function Insights() {
       </section>
 
       <section id="videos" className="wrap section" style={{ paddingTop: 56, scrollMarginTop: 120 }}>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 28 }}>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: 28 }}>
           {shown.map((v) => (
             <button key={v.id} type="button" className="lift" onClick={() => setPlaying(v)} aria-label={`Play video: ${v.title}`}
               style={{ textAlign: 'left', background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'var(--text)', font: 'inherit' }}>

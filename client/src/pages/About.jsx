@@ -56,7 +56,7 @@ export default function About() {
         <div className="cta-band">
           <div className="eyebrow" style={{ color: 'var(--soft)' }}>What we stand for</div>
           <h2 className="h2" style={{ marginTop: 14 }}>Our values guide every visit.</h2>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', marginTop: 36 }}>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', marginTop: 36 }}>
             {VALUES.map(([ic, t, d]) => (
               <div key={t} style={{ borderTop: '1px solid rgba(255,255,255,.25)', paddingTop: 22 }}>
                 <Icon name={ic} size={22} style={{ color: 'var(--lime)' }} />

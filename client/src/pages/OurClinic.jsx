@@ -47,7 +47,7 @@ export default function OurClinic() {
       </section>
 
       <section className="wrap" style={{ paddingTop: 48 }}>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))' }}>
           {facts.map(([ic, label, text, href, cta]) => (
             <div key={label} className="card stack" style={{ padding: 24, gap: 10 }}>
               <span style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--soft)', color: 'var(--forest)', display: 'grid', placeItems: 'center' }}><Icon name={ic} size={20} /></span>
@@ -82,7 +82,7 @@ export default function OurClinic() {
         <div className="cta-band">
           <div className="eyebrow" style={{ color: 'var(--soft)' }}>Care under one roof</div>
           <h2 className="h2" style={{ marginTop: 14 }}>Treatments available at the clinic.</h2>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', marginTop: 32 }}>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', marginTop: 32 }}>
             {SERVICES.map((s) => (
               <Link key={s.slug} to={`/services/${s.slug}`} style={{ borderTop: '1px solid rgba(255,255,255,.25)', paddingTop: 18, color: '#fff', textDecoration: 'none' }}>
                 <strong style={{ display: 'block', fontSize: 18, lineHeight: 1.35 }}>{s.short}<span style={{ whiteSpace: 'nowrap' }}>&nbsp;<Icon name="arrow" size={15} style={{ color: 'var(--lime)', verticalAlign: '-2px' }} /></span></strong>
@@ -100,7 +100,7 @@ export default function OurClinic() {
             <div><div className="eyebrow">Inside Woods Clinic</div><h2 className="h2" style={{ marginTop: 14 }}>Care in a comfortable setting.</h2></div>
             <p className="muted">From consultations to hands-on therapy, every session takes place in a calm, private room.</p>
           </div>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
             {GALLERY.map(([src, alt]) => (
               <div key={src} className="ratio zoom" style={{ borderRadius: 22, aspectRatio: '4 / 5' }}><img src={src} alt={alt} loading="lazy" /></div>
             ))}

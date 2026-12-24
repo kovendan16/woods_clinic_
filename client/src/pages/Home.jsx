@@ -78,7 +78,7 @@ export default function Home() {
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <h3 className="h3">Also at Woods Clinic</h3>
           </div>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
             {other.map((s) => (
               <Link key={s.slug} to={`/services/${s.slug}`} className="post-card lift">
                 <div className="ratio" style={{ aspectRatio: '4 / 3' }}><img src={s.img} alt={s.alt} loading="lazy" /></div>
@@ -188,7 +188,7 @@ export default function Home() {
               <button className="mini primary" aria-label="Next stories" onClick={() => strip.current?.scrollBy({ left: 360, behavior: 'smooth' })}>›</button>
             </div>
           </div>
-          <div ref={strip} className="video-strip" style={{ gridAutoColumns: 'minmax(320px, 1fr)' }}>
+          <div ref={strip} className="video-strip" style={{ gridAutoColumns: 'minmax(min(320px, 85%), 1fr)' }}>
             {STORIES.map((s) => (
               <figure key={s.id} className="card" style={{ margin: 0, padding: 26, background: 'var(--ivory)', display: 'flex', flexDirection: 'column', gap: 18 }}>
                 <span style={{ fontSize: 48, lineHeight: 0.6, color: 'var(--lime)', fontWeight: 900 }}>“</span>

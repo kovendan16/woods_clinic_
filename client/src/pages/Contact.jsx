@@ -21,7 +21,7 @@ export default function Contact() {
           <h1 className="h1">We&rsquo;re Here to Help.</h1>
           <p className="lead">Call, WhatsApp or visit us in Chennai, or request an appointment below.</p>
         </div>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', marginTop: 36 }}>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', marginTop: 36 }}>
           {cards.map((c) => {
             const style = { padding: 22, minHeight: 170, display: 'flex', flexDirection: 'column', gap: 10, textDecoration: 'none', color: c.dark ? '#fff' : 'var(--text)', background: c.dark ? 'var(--forest)' : c.soft ? 'var(--soft)' : '#fff', borderColor: c.dark ? 'var(--forest)' : c.soft ? 'var(--soft)' : '#ECEADF' };
             const inner = (<><Icon name={c.ic} size={22} style={{ color: c.dark ? 'var(--lime)' : 'var(--forest)' }} /><span className="small" style={{ marginTop: 'auto', opacity: 0.8 }}>{c.k}</span><strong style={{ whiteSpace: 'pre-line', fontSize: c.small ? 15 : 20 }}>{c.v}</strong></>);

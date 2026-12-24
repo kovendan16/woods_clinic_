@@ -67,9 +67,9 @@ export function Header() {
             <InstallButton className="topbar-install" label="Install app" />
             <span className="hide-sm">Follow us</span>
             <a href={CLINIC.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"><Icon name="insta" size={14} /></a>
-            <a href={CLINIC.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={14} /></a>
+            <a className="hide-xs" href={CLINIC.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={14} /></a>
             <a href={CLINIC.whatsapp} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="chat" size={14} /></a>
-            <a href={CLINIC.reviews} target="_blank" rel="noreferrer" aria-label="Google reviews"><Icon name="star" size={14} /></a>
+            <a className="hide-xs" href={CLINIC.reviews} target="_blank" rel="noreferrer" aria-label="Google reviews"><Icon name="star" size={14} /></a>
           </div>
         </div>
       </div>

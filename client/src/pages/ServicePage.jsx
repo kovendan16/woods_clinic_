@@ -41,7 +41,7 @@ export default function ServicePage() {
             <div className="stack" style={{ gap: 14 }}>
               <h2 className="h3" style={{ fontSize: 30 }}>About {s.short.toLowerCase()}</h2>
               {s.about.map((p) => <p key={p} className="muted">{p}</p>)}
-              <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', marginTop: 16 }}>
+              <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', marginTop: 16 }}>
                 <div className="ratio" style={{ borderRadius: 20, minHeight: 200 }}><img src={s.img2} alt="" loading="lazy" /></div>
                 <div className="card" style={{ background: 'var(--soft)', borderColor: 'var(--soft)', padding: 22 }}><h3 style={{ fontSize: 18 }}>{s.boxTitle}</h3><p className="muted" style={{ marginTop: 8, fontSize: 15 }}>{s.boxText}</p></div>
               </div>
@@ -83,7 +83,7 @@ export default function ServicePage() {
           <h2 className="h3" style={{ fontSize: 30 }}>Related care</h2>
           <Link to="/#services" className="link-arrow">All services <Icon name="arrow" size={15} /></Link>
         </div>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
           {s.related.map((r) => serviceBySlug(r)).filter(Boolean).map((r, i) => (
             <Link key={r.slug} to={`/services/${r.slug}`} className="card lift" style={{ padding: 22, textDecoration: 'none', color: 'var(--text)', background: i === 0 ? 'var(--soft)' : '#fff' }}>
               <h3 style={{ fontSize: 18 }}>{r.title}</h3><p className="small muted" style={{ marginTop: 6 }}>{r.summary}</p>
