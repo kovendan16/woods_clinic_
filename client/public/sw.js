@@ -1,5 +1,5 @@
 /* Woods Clinic service worker: installable app (PWA), offline pages and push notifications. */
-const VERSION = 'wc-v1';
+const VERSION = 'wc-v2';
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const PRECACHE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/images/logo.png'];
@@ -17,7 +17,7 @@ self.addEventListener('activate', (event) => {
 });
 
 // Only these are cached. API calls, the admin's live data and Vite's dev files always go to the network.
-const isStatic = (url) => /^\/(assets|images|icons)\//.test(url.pathname) || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.svg';
+const isStatic = (url) => /^\/(assets|images|icons)\//.test(url.pathname) || url.pathname === '/manifest.webmanifest' || /^\/favicon/.test(url.pathname);
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
