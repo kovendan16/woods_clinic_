@@ -50,6 +50,10 @@ function roomState({ m, appt }, now = new Date()) {
   return 'open';
 }
 
+const KNOCK_MS = 120000; // an early patient's request to join stays visible for 2 minutes
+const liveKnock = (m) => (m.knock?.at && Date.now() - new Date(m.knock.at).getTime() < KNOCK_MS ? { name: m.knock.name } : null);
+const titleOf = (r) => { if (r.m.kind === 'instant') return r.m.title; const s = r.appt?.service || 'Video'; return /consultation$/i.test(s) ? s : `${s} consultation`; };
+
 const livePeers = (room) => MeetPeer.find({ room, seen: { $gt: new Date(Date.now() - LIVE_MS) } }).select('peer name role -_id').lean();
 
 /** Public details for the join screen (no patient details are shown). */
@@ -57,14 +61,15 @@ router.get('/:room', asyncHandler(async (req, res) => {
   const r = await loadRoom(req.params.room);
   const staff = await staffFrom(req);
   res.json({
-    title: r.m.kind === 'instant' ? r.m.title : `${r.appt?.service || 'Video'} consultation`,
+    title: titleOf(r),
     kind: r.m.kind,
     startsAt: r.m.startsAt, opensAt: r.m.opensAt, closesAt: r.m.closesAt,
     state: roomState(r),
     altLink: r.m.altLink || '',
     staff: staff ? { name: staff.name } : null,
     patientName: staff && r.appt ? r.appt.name : undefined,
-    people: (await livePeers(r.m.room)).length
+    people: (await livePeers(r.m.room)).length,
+    knock: staff ? liveKnock(r.m) : undefined
   });
 }));
 
@@ -113,10 +118,39 @@ router.get('/:room/poll', asyncHandler(async (req, res) => {
   if (!ROOM_RX.test(room) || !peer) throw new HttpError(400, 'Bad request.');
   const me = await MeetPeer.findOneAndUpdate({ room, peer }, { seen: new Date() });
   if (!me) throw new HttpError(410, 'You have left this meeting.');
+  const knock = me.role === 'host' ? liveKnock((await Meeting.findOne({ room }).select('knock').lean()) || {}) : null;
   const signals = await MeetSignal.find({ room, to: peer }).sort({ _id: 1 }).limit(200).lean();
   if (signals.length) await MeetSignal.deleteMany({ _id: { $in: signals.map((s) => s._id) } });
   res.set('Cache-Control', 'no-store');
-  res.json({ signals: signals.map((s) => ({ from: s.from, type: s.type, data: s.data })), peers: (await livePeers(room)).filter((p) => p.peer !== peer) });
+  res.json({ signals: signals.map((s) => ({ from: s.from, type: s.type, data: s.data })), peers: (await livePeers(room)).filter((p) => p.peer !== peer), knock });
+}));
+
+/** A patient who is early asks to be let in. The clinic gets a notification; staff press "Let in". */
+router.post('/:room/knock', joinLimiter, asyncHandler(async (req, res) => {
+  const r = await loadRoom(req.params.room);
+  const state = roomState(r);
+  if (state === 'open') return res.json({ state });
+  if (state !== 'early') throw new HttpError(403, 'This meeting is not available.');
+  const name = String(req.body?.name || '').trim().slice(0, 60) || (r.appt ? r.appt.name : 'Patient');
+  const fresh = !liveKnock(r.m);
+  await Meeting.updateOne({ room: r.m.room }, { knock: { name, at: new Date() } });
+  if (fresh) {
+    await notify({
+      type: 'meeting', appointment: r.appt?._id, actor: 'Website',
+      title: `${r.appt ? r.appt.name : name} is waiting to join early`,
+      body: 'Open the meeting and press Let in.', link: `/meet/${r.m.room}`
+    });
+  }
+  res.json({ state, waiting: true });
+}));
+
+/** Staff let the patient in now: the room opens straight away (and stays open at least 2 hours). */
+router.post('/:room/admit', requireAuth, requirePermission('appointments'), asyncHandler(async (req, res) => {
+  const r = await loadRoom(req.params.room);
+  const now = new Date();
+  const closesAt = new Date(Math.max(new Date(r.m.closesAt).getTime(), now.getTime() + 2 * 3600000));
+  await Meeting.updateOne({ room: r.m.room }, { opensAt: now < r.m.opensAt ? now : r.m.opensAt, closesAt, $unset: { knock: 1 } });
+  res.json({ ok: true });
 }));
 
 router.post('/:room/leave', asyncHandler(async (req, res) => {

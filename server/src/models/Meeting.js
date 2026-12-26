@@ -15,7 +15,9 @@ const meetingSchema = new mongoose.Schema(
     closesAt: { type: Date, required: true }, // ...until here (staff can always join)
     altLink: { type: String, trim: true, maxlength: 500 }, // backup link, e.g. Google Meet
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    guestJoinedAt: Date
+    guestJoinedAt: Date,
+    // A patient who arrived before the room opened and asked to be let in early
+    knock: { name: { type: String, maxlength: 60 }, at: Date }
   },
   { timestamps: true }
 );

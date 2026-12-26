@@ -66,11 +66,25 @@ export async function createInstant({ title, altLink, userId }) {
   return { room, url: roomUrl(room), altLink: m.altLink, closesAt: m.closesAt };
 }
 
-/** STUN (and optional TURN) servers for the browsers. TURN helps on strict office/mobile networks. */
+/**
+ * ICE servers for the browsers.
+ * STUN: Google's public servers (UDP, ports 19302 and 3478). Google offers no public TURN,
+ * so TCP / TLS-443 relaying needs your own TURN server: set TURN_URL (comma-separated) plus
+ * TURN_USERNAME / TURN_CREDENTIAL. A bare 'turn:host:3478' is expanded to UDP and TCP, and a
+ * TURN_TLS_URL (e.g. 'turns:host:443') adds TLS on 443 for networks that only allow HTTPS.
+ */
+const GOOGLE_STUN = ['stun.l.google.com', 'stun1.l.google.com', 'stun2.l.google.com', 'stun3.l.google.com', 'stun4.l.google.com'];
 export function iceServers() {
-  const list = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-  if (process.env.TURN_URL) {
-    list.push({ urls: process.env.TURN_URL.split(',').map((s) => s.trim()), username: process.env.TURN_USERNAME || '', credential: process.env.TURN_CREDENTIAL || '' });
+  const list = [
+    { urls: GOOGLE_STUN.map((h) => `stun:${h}:19302`) },
+    { urls: ['stun:stun.l.google.com:3478', 'stun:stun1.l.google.com:3478'] }
+  ];
+  const urls = [];
+  for (const u of String(process.env.TURN_URL || '').split(',').map((x) => x.trim()).filter(Boolean)) {
+    if (/transport=/i.test(u) || /^turns:/i.test(u)) urls.push(u);
+    else urls.push(`${u}?transport=udp`, `${u}?transport=tcp`);
   }
+  for (const u of String(process.env.TURN_TLS_URL || '').split(',').map((x) => x.trim()).filter(Boolean)) urls.push(u.includes('transport=') ? u : `${u}?transport=tcp`);
+  if (urls.length) list.push({ urls, username: process.env.TURN_USERNAME || '', credential: process.env.TURN_CREDENTIAL || '' });
   return list;
 }

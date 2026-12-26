@@ -37,6 +37,14 @@ export default function Meet() {
   const [now, setNow] = useState(Date.now());
   const [startedAt, setStartedAt] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [knocking, setKnocking] = useState(false); // early patient asked to be let in
+  const [knock, setKnock] = useState(null); // staff: { name } of a patient waiting to be let in
+  const [chat, setChat] = useState([]); // { id, name, text, at, mine }
+  const [chatOpen, setChatOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [draft, setDraft] = useState('');
+  const chatOpenRef = useRef(false);
+  const chatEnd = useRef(null);
 
   const me = useRef(null); // { peer, iceServers }
   const pcs = useRef({}); // id -> { pc, queue: [] }
@@ -49,6 +57,22 @@ export default function Meet() {
     api(`/meet/${room}`).then((d) => { setInfo(d); if (d.staff && !localStorage.getItem('wc-meet-name')) setName(d.staff.name); }).catch((e) => setError(e.message));
   }, [room]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  // In the lobby, keep the room details fresh: a waiting patient learns when they are let in,
+  // and staff see who is waiting.
+  useEffect(() => {
+    if (phase !== 'lobby' || !info || (!knocking && !info.staff)) return undefined;
+    const t = setInterval(() => api(`/meet/${room}`).then(setInfo).catch(() => {}), knocking ? 3000 : 8000);
+    return () => clearInterval(t);
+  }, [phase, info, knocking, room]);
+  // Keep the request to join alive (it expires after 2 minutes on the server)
+  useEffect(() => {
+    if (!knocking) return undefined;
+    const t = setInterval(() => api(`/meet/${room}/knock`, { method: 'POST', body: { name } }).catch(() => {}), 60000);
+    return () => clearInterval(t);
+  }, [knocking, room, name]);
+  useEffect(() => { chatOpenRef.current = chatOpen; if (chatOpen) setUnread(0); }, [chatOpen]);
+  useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'end' }); }, [chat, chatOpen]);
+
   useEffect(() => { document.title = 'Video consultation | Woods Clinic'; }, []);
 
   // Camera + microphone preview
@@ -81,7 +105,17 @@ export default function Meet() {
 
   function makePc(id, meta, initiator) {
     const pc = new RTCPeerConnection({ iceServers: me.current.iceServers });
-    pcs.current[id] = { pc, queue: [], restarted: false };
+    // Chat over WebRTC: a pre-agreed data channel on both sides, so no extra handshake is needed
+    const dc = pc.createDataChannel('chat', { negotiated: true, id: 0 });
+    dc.onmessage = (e) => {
+      try {
+        const m = JSON.parse(e.data);
+        if (!m.text) return;
+        setChat((c) => [...c.slice(-199), { id: `${id}-${m.at}-${Math.random()}`, name: String(m.name || 'Guest').slice(0, 60), text: String(m.text).slice(0, 1000), at: Date.now(), mine: false }]);
+        if (!chatOpenRef.current) setUnread((n) => n + 1);
+      } catch { /* not a chat message */ }
+    };
+    pcs.current[id] = { pc, dc, queue: [], restarted: false };
     const src = localRef.current;
     if (src) src.getTracks().forEach((t) => pc.addTrack(t, src));
     if (screenRef.current) {
@@ -135,6 +169,7 @@ export default function Meet() {
       // People who stopped polling have left
       for (const id of Object.keys(pcs.current)) if (!byId[id]) dropPeer(id);
       for (const p of d.peers) if (pcs.current[p.peer]) setRemote(p.peer, { name: p.name, role: p.role });
+      setKnock(d.knock || null);
     } catch (e) {
       if (/left this meeting/i.test(e.message)) { polling.current = false; setPhase('left'); return; }
     }
@@ -172,6 +207,32 @@ export default function Meet() {
     window.addEventListener('pagehide', bye);
     return () => window.removeEventListener('pagehide', bye);
   }, [room]);
+
+  async function askToJoin() {
+    setError('');
+    const nm = name.trim();
+    if (nm) localStorage.setItem('wc-meet-name', nm);
+    try {
+      const d = await api(`/meet/${room}/knock`, { method: 'POST', body: { name: nm } });
+      if (d.state === 'open') join(); else setKnocking(true);
+    } catch (e) { setError(e.message); }
+  }
+  // Let in: join automatically once the doctor opens the room
+  useEffect(() => { if (knocking && info?.state === 'open' && phase === 'lobby') { setKnocking(false); join(); } }, [knocking, info, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function admit() {
+    try { await api(`/meet/${room}/admit`, { method: 'POST' }); setKnock(null); setInfo((i) => (i ? { ...i, knock: null, state: i.state === 'early' ? 'open' : i.state } : i)); } catch (e) { setError(e.message); }
+  }
+  function sendChat(e) {
+    e.preventDefault();
+    const text = draft.trim().slice(0, 1000);
+    if (!text) return;
+    const msg = JSON.stringify({ name: name.trim() || info?.staff?.name || 'Guest', text, at: Date.now() });
+    let sent = 0;
+    for (const { dc } of Object.values(pcs.current)) if (dc?.readyState === 'open') { dc.send(msg); sent += 1; }
+    if (!sent) { setError('Nobody else is connected yet, so the message was not sent.'); setTimeout(() => setError(''), 3000); return; }
+    setChat((c) => [...c.slice(-199), { id: `me-${Date.now()}`, name: 'You', text, at: Date.now(), mine: true }]);
+    setDraft('');
+  }
 
   const toggleMic = () => { const v = !mic; localRef.current?.getAudioTracks().forEach((t) => { t.enabled = v; }); setMic(v); };
   const toggleCam = () => { const v = !cam; localRef.current?.getVideoTracks().forEach((t) => { t.enabled = v; }); setCam(v); };
@@ -229,8 +290,19 @@ export default function Meet() {
             {mediaError && <p className="mt-warn">{mediaError} <button className="mt-link" onClick={startMedia}>Try again</button></p>}
             <label className="mt-label" htmlFor="mt-name">Your name</label>
             <input id="mt-name" className="mt-input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Enter your name" />
+            {isStaff && info?.knock && (
+              <div className="mt-knock"><span><strong>{info.knock.name}</strong> is waiting to join early.</span><button className="mt-btn primary" onClick={admit}>Let in</button></div>
+            )}
             {early && !isStaff ? (
-              <div className="mt-wait"><strong>Opens in {wait > 3600 ? `${Math.floor(wait / 3600)}h ${Math.floor((wait % 3600) / 60)}m` : clock(wait)}</strong><span>You can join 30 minutes before your appointment. Keep this page open.</span></div>
+              knocking ? (
+                <div className="mt-wait"><strong><span className="mt-dot" /> Waiting for the doctor to let you in…</strong><span>The clinic has been told you are here. You will join automatically. Keep this page open.</span><button className="mt-link" style={{ justifySelf: 'start' }} onClick={() => setKnocking(false)}>Cancel request</button></div>
+              ) : (
+                <>
+                  <div className="mt-wait"><strong>Opens in {wait > 3600 ? `${Math.floor(wait / 3600)}h ${Math.floor((wait % 3600) / 60)}m` : clock(wait)}</strong><span>Your appointment is at {fmtTime(info.startsAt)}. Arrived early? Ask the doctor to let you in now.</span></div>
+                  <button className="mt-btn primary big" onClick={askToJoin}>Ask to join now</button>
+                </>
+              )
+
             ) : blocked ? (
               <div className="mt-wait"><strong>{info.state === 'cancelled' ? 'This appointment was cancelled' : info.state === 'replaced' ? 'This link has been replaced' : 'This consultation has ended'}</strong><span>Please contact the clinic on {CLINIC.phone}.</span></div>
             ) : (
@@ -267,11 +339,35 @@ export default function Meet() {
         ))}
         <div className="mt-self"><Video stream={sharing ? screenRef.current : local} muted mirror={!sharing} label="You" off={!cam && !sharing} /></div>
       </main>
+      {knock && (
+        <div className="mt-knock floating" role="status"><span><strong>{knock.name}</strong> is waiting to join.</span><button className="mt-btn primary" onClick={admit}>Let in</button></div>
+      )}
+      {chatOpen && (
+        <aside className="mt-chat" aria-label="Chat">
+          <div className="mt-chat-head"><strong>Chat</strong><button className="mt-x" onClick={() => setChatOpen(false)} aria-label="Close chat">✕</button></div>
+          <div className="mt-chat-list">
+            {chat.length === 0 && <p className="mt-chat-empty">Messages are sent directly to the people in this call and are not saved.</p>}
+            {chat.map((m) => (
+              <div key={m.id} className={`mt-msg${m.mine ? ' mine' : ''}`}>
+                <span className="mt-msg-who">{m.name} · {new Date(m.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span>
+                <span className="mt-msg-text">{m.text}</span>
+              </div>
+            ))}
+            <div ref={chatEnd} />
+          </div>
+          {error && <p className="mt-chat-err">{error}</p>}
+          <form className="mt-chat-form" onSubmit={sendChat}>
+            <input className="mt-input" value={draft} maxLength={1000} onChange={(e) => setDraft(e.target.value)} placeholder="Type a message" aria-label="Message" autoFocus />
+            <button className="mt-btn primary" disabled={!draft.trim()}>Send</button>
+          </form>
+        </aside>
+      )}
       <footer className="mt-bar">
         <button className={`mt-round${mic ? '' : ' off'}`} onClick={toggleMic} aria-label={mic ? 'Mute' : 'Unmute'} title={mic ? 'Mute' : 'Unmute'}>{mic ? '🎙️' : '🔇'}</button>
         <button className={`mt-round${cam ? '' : ' off'}`} onClick={toggleCam} aria-label={cam ? 'Camera off' : 'Camera on'} title={cam ? 'Camera off' : 'Camera on'} disabled={!local?.getVideoTracks().length}>{cam ? '📷' : '🚫'}</button>
         {navigator.mediaDevices?.getDisplayMedia && <button className={`mt-round hide-sm${sharing ? ' on' : ''}`} onClick={toggleShare} aria-label="Share screen" title="Share screen">🖥️</button>}
         {isStaff && <button className="mt-round" onClick={copyLink} aria-label="Copy meeting link" title="Copy meeting link">{copied ? '✓' : '🔗'}</button>}
+        <button className={`mt-round${chatOpen ? ' on' : ''}`} onClick={() => setChatOpen((o) => !o)} aria-label="Chat" title="Chat">💬{unread > 0 && <span className="mt-badge">{unread}</span>}</button>
         <button className="mt-round leave" onClick={leave} aria-label="Leave" title="Leave">📞</button>
       </footer>
       {info?.altLink && <a className="mt-backup" href={info.altLink} target="_blank" rel="noreferrer">Backup link</a>}
