@@ -76,7 +76,7 @@ export async function disablePush() {
 }
 
 // ---------------------------------------------------------------- provider
-const ALERT_TYPES = new Set(['booking', 'test']); // these get sound + pop-up; others only update counts
+const ALERT_TYPES = new Set(['booking', 'meeting', 'test']); // these get sound + pop-up; others only update counts
 
 /**
  * Live notifications for the admin/staff panel: a stream from the server pushes each new
