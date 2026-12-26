@@ -68,7 +68,7 @@ export async function createInstant({ title, altLink, userId }) {
 
 /**
  * ICE servers for the browsers.
- * STUN: Google's public servers (UDP, ports 19302 and 3478). Google offers no public TURN,
+ * STUN: Google's public servers (UDP, ports 19302 and 3478), then Cloudflare and Twilio; add more with STUN_URLS. Google offers no public TURN,
  * so TCP / TLS-443 relaying needs your own TURN server: set TURN_URL (comma-separated) plus
  * TURN_USERNAME / TURN_CREDENTIAL. A bare 'turn:host:3478' is expanded to UDP and TCP, and a
  * TURN_TLS_URL (e.g. 'turns:host:443') adds TLS on 443 for networks that only allow HTTPS.
@@ -77,8 +77,13 @@ const GOOGLE_STUN = ['stun.l.google.com', 'stun1.l.google.com', 'stun2.l.google.
 export function iceServers() {
   const list = [
     { urls: GOOGLE_STUN.map((h) => `stun:${h}:19302`) },
-    { urls: ['stun:stun.l.google.com:3478', 'stun:stun1.l.google.com:3478'] }
+    { urls: ['stun:stun.l.google.com:3478', 'stun:stun1.l.google.com:3478'] },
+    // Other free public STUN servers, used if Google's cannot be reached
+    { urls: ['stun:stun.cloudflare.com:3478', 'stun:global.stun.twilio.com:3478'] }
   ];
+  // Extra STUN servers from .env (comma-separated), e.g. STUN_URLS=stun:stun.example.com:3478
+  const extra = String(process.env.STUN_URLS || '').split(',').map((x) => x.trim()).filter((x) => /^stuns?:/i.test(x));
+  if (extra.length) list.push({ urls: extra });
   const urls = [];
   for (const u of String(process.env.TURN_URL || '').split(',').map((x) => x.trim()).filter(Boolean)) {
     if (/transport=/i.test(u) || /^turns:/i.test(u)) urls.push(u);
