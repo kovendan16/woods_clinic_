@@ -66,9 +66,35 @@ export async function enablePush() {
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(publicKey) });
   await api('/notifications/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+  localStorage.setItem(PUSH_KEY, 'on');
 }
 
-export async function disablePush() {
+// Push is on by default. It stays off only after someone switches it off on this device.
+const PUSH_KEY = 'wc-push';
+const pushWanted = () => localStorage.getItem(PUSH_KEY) !== 'off';
+
+/**
+ * Switches push on without the bell menu: silently when the browser already allows notifications,
+ * otherwise on the first tap (browsers only show the "Allow notifications" prompt after a tap).
+ */
+function useAutoPush() {
+  useEffect(() => {
+    if (!pushSupported() || !pushWanted() || Notification.permission === 'denied') return undefined;
+    if (Notification.permission === 'granted') { enablePush().catch(() => {}); return undefined; }
+    if (sessionStorage.getItem('wc-push-asked')) return undefined; // asked once this visit already
+    const ask = () => {
+      window.removeEventListener('click', ask, true);
+      sessionStorage.setItem('wc-push-asked', '1');
+      enablePush().catch(() => {});
+    };
+    window.addEventListener('click', ask, true);
+    return () => window.removeEventListener('click', ask, true);
+  }, []);
+}
+
+/** byUser: the person switched it off (stays off). Sign-out passes false, so it comes back on next sign-in. */
+export async function disablePush(byUser = false) {
+  if (byUser) localStorage.setItem(PUSH_KEY, 'off');
   const sub = await currentSubscription();
   if (!sub) return;
   await api('/notifications/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {});
@@ -88,6 +114,7 @@ export function NotifyProvider({ children }) {
   const lastSeen = useRef(null); // newest notification seen, to alert on new bookings when checking by timer
   const baseTitle = useRef(document.title);
   const toast = useToast();
+  useAutoPush();
 
   const liveRef = useRef(false);
   const refresh = useCallback(async () => {
@@ -194,7 +221,7 @@ export function NotifySettings() {
   const togglePush = async () => {
     setBusy('push');
     try {
-      if (pushOn) { await disablePush(); setPushOn(false); toast('Notifications switched off on this device'); }
+      if (pushOn) { await disablePush(true); setPushOn(false); toast('Notifications switched off on this device'); }
       else { await enablePush(); setPushOn(true); toast('Notifications switched on for this device'); }
     } catch (e) { toast(e.message); } finally { setBusy(''); }
   };
