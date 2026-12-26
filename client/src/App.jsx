@@ -21,9 +21,12 @@ import Staff from './admin/Staff.jsx';
 import SeoSettings from './admin/SeoSettings.jsx';
 import BookingFormEditor from './admin/BookingFormEditor.jsx';
 import FollowUps from './admin/FollowUps.jsx';
+import NetworkStatus from './components/NetworkStatus.jsx';
 
 export default function App() {
   return (
+    <>
+    <NetworkStatus />
     <Routes>
         <Route element={<SiteLayout />}>
           <Route index element={<Home />} />
@@ -57,5 +60,6 @@ export default function App() {
         </Route>
         </Route>
     </Routes>
+    </>
   );
 }
