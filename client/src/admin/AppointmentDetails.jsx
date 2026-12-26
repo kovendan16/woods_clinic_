@@ -4,7 +4,7 @@ import { api, formatDate } from '../api.js';
 import { Status, useToast } from './ui.jsx';
 import { afterWhatsapp } from './whatsapp.js';
 import TimeSelect from '../components/TimeSelect.jsx';
-import { VideoCard } from './MeetingTools.jsx';
+import { VideoCard, fmtDateTime } from './MeetingTools.jsx';
 import { ageGender, genderOptions, serviceOptions, todayISO as today } from '../components/booking.js';
 
 const MAX_MB = __FILE_MAX_MB__; // 4 MB on Vercel (its upload limit), 12 MB elsewhere
@@ -175,6 +175,7 @@ export default function AppointmentDetails({ a, user, form, onChanged }) {
               {a.dateOfBirth && <><span className="muted">Date of birth</span><span>{formatDate(a.dateOfBirth)}</span></>}
               <span className="muted">Service</span><span>{a.service}</span>
               <span className="muted">When</span><span>{formatDate(a.date)} · {a.time} · {a.consultationType}</span>
+              {a.status === 'Completed' && a.completedAt && <><span className="muted">Completed</span><span style={{ color: 'var(--forest)', fontWeight: 600 }}>✓ {fmtDateTime(a.completedAt)}</span></>}
               {(a.extra || []).map((x) => <Fragment key={x.key}><span className="muted">{x.label}</span><span style={{ whiteSpace: 'pre-wrap' }}>{x.value}</span></Fragment>)}
               <span className="muted">Booked via</span><span>{a.source === 'website' ? 'Website form' : 'Staff'}{a.createdAt ? ` · ${formatDate(a.createdAt)}` : ''}</span>
             </div>

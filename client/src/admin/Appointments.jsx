@@ -9,7 +9,7 @@ import { PageHead } from './AdminLayout.jsx';
 import { SERVICES, TIME_SLOTS } from '../data/site.js';
 import { downloadCSV, parseCSV } from './csv.js';
 import AppointmentDetails from './AppointmentDetails.jsx';
-import { InstantMeeting } from './MeetingTools.jsx';
+import { InstantMeeting, TypeBadge, fmtDateTime } from './MeetingTools.jsx';
 import { useNotify } from './notify.jsx';
 import TimeSelect from '../components/TimeSelect.jsx';
 import { addDays, ageGender, genderOptions, serviceOptions, todayISO, useBookingForm, weekOf } from '../components/booking.js';
@@ -369,9 +369,9 @@ export default function Appointments() {
                 <td data-label="Age / Gender">{ageGender(a) || <span className="muted">—</span>}</td>
                 <td data-label="Service">{a.service}</td>
                 <td data-label="Date & time"><div>{formatDate(a.date)} <span className="small muted">· {a.time}</span></div></td>
-                <td data-label="Type">{a.consultationType}</td>
+                <td data-label="Type"><TypeBadge a={a} /></td>
                 <td data-label="Handled by">{a.handledBy || '—'}</td>
-                <td data-label="Status"><Status value={a.status} />{a.followUpOf && <div className="small" style={{ marginTop: 4, color: 'var(--forest)', fontWeight: 600 }}>↻ Follow-up</div>}</td>
+                <td data-label="Status"><Status value={a.status} />{a.status === 'Completed' && a.completedAt && <div className="small muted" style={{ marginTop: 4 }} title="Marked completed">✓ {fmtDateTime(a.completedAt)}</div>}{a.followUpOf && <div className="small" style={{ marginTop: 4, color: 'var(--forest)', fontWeight: 600 }}>↻ Follow-up</div>}</td>
                 <td className="t-actions" style={{ textAlign: 'right' }}>
                   <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                     <button className="mini" aria-expanded={openId === a.id} onClick={() => setOpenId(openId === a.id ? null : a.id)}>

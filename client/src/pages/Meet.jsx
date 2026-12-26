@@ -297,7 +297,7 @@ export default function Meet() {
   const isStaff = Boolean(info?.staff);
   const opens = info ? new Date(info.opensAt).getTime() : 0;
   const early = info && info.state === 'early' && now < opens;
-  const blocked = info && !isStaff && (info.state === 'ended' || info.state === 'cancelled' || info.state === 'replaced');
+  const blocked = info && !isStaff && ['ended', 'completed', 'cancelled', 'replaced'].includes(info.state);
   const wait = early ? Math.max(0, Math.round((opens - now) / 1000)) : 0;
   const remoteList = Object.entries(remotes);
 
@@ -346,7 +346,7 @@ export default function Meet() {
               )
 
             ) : blocked ? (
-              <div className="mt-wait"><strong>{info.state === 'cancelled' ? 'This appointment was cancelled' : info.state === 'replaced' ? 'This link has been replaced' : 'This consultation has ended'}</strong><span>Please contact the clinic on {CLINIC.phone}.</span></div>
+              <div className="mt-wait"><strong>{info.state === 'completed' ? 'This consultation has been completed' : info.state === 'cancelled' ? 'This appointment was cancelled' : info.state === 'replaced' ? 'This link has been replaced' : 'This consultation has ended'}</strong><span>Please contact the clinic on {CLINIC.phone}.</span></div>
             ) : (
               <button className="mt-btn primary big" onClick={join} disabled={phase === 'joining' || !info}>{phase === 'joining' ? 'Joining…' : isStaff ? 'Start consultation' : 'Join now'}</button>
             )}

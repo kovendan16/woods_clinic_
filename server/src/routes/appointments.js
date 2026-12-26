@@ -375,6 +375,8 @@ router.patch('/:id', asyncHandler(async (req, res) => {
   }
   if (b.status !== undefined) {
     if (!APPOINTMENT_STATUSES.includes(b.status)) throw new HttpError(400, 'Unknown status.');
+    if (b.status === 'Completed' && appt.status !== 'Completed') appt.completedAt = new Date();
+    if (b.status !== 'Completed') appt.completedAt = undefined;
     appt.status = b.status;
   }
   if (b.notes !== undefined) appt.notes = str(b.notes, 2000);

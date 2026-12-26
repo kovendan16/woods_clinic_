@@ -45,6 +45,7 @@ async function loadRoom(room) {
 
 function roomState({ m, appt }, now = new Date()) {
   if (appt && appt.status === 'Cancelled') return 'cancelled';
+  if (appt && appt.status === 'Completed') return 'completed';
   if (appt && appt.meeting?.room !== m.room) return 'replaced';
   if (now < m.opensAt) return 'early';
   if (now > m.closesAt) return 'ended';
@@ -80,7 +81,7 @@ router.post('/:room/join', joinLimiter, asyncHandler(async (req, res) => {
   const staff = await staffFrom(req);
   const state = roomState(r);
   if (!staff && state !== 'open') {
-    const msg = { early: 'This consultation has not opened yet.', ended: 'This consultation has ended.', cancelled: 'This appointment was cancelled.', replaced: 'This link has been replaced. Please use the latest link from the clinic.' }[state];
+    const msg = { early: 'This consultation has not opened yet.', ended: 'This consultation has ended.', completed: 'This consultation has been completed.', cancelled: 'This appointment was cancelled.', replaced: 'This link has been replaced. Please use the latest link from the clinic.' }[state];
     throw new HttpError(403, msg || 'This meeting is not open.');
   }
   const peers = await livePeers(r.m.room);

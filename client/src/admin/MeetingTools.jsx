@@ -63,6 +63,7 @@ export function VideoCard({ a, onChanged, Section }) {
         </form>
       ) : main ? (
         <>
+          {a.status === 'Completed' && <div className="small" style={{ color: 'var(--forest)', fontWeight: 600 }}>✓ Consultation completed{a.completedAt ? ` on ${fmtDateTime(a.completedAt)}` : ''}. The patient can no longer join this link.</div>}
           <LinkBox url={main} />
           {m.link && <span className="small muted">Custom link (used instead of the clinic video room)</span>}
           {m.altLink && <div className="small">Backup: <a href={m.altLink} target="_blank" rel="noreferrer" style={{ wordBreak: 'break-all' }}>{m.altLink}</a></div>}
@@ -146,5 +147,27 @@ export function InstantMeeting() {
         </div>
       )}
     </>
+  );
+}
+
+export const fmtDateTime = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** Type column: "Online" (with a Join button while the visit is open) or "At the clinic". */
+export function TypeBadge({ a }) {
+  const online = a.consultationType === 'Online';
+  const m = a.meeting || {};
+  const url = m.link || (m.room ? roomLink(m.room) : '');
+  const open = ['Pending', 'Confirmed'].includes(a.status);
+  return (
+    <div className="type-cell">
+      <span className={`type-badge ${online ? 'online' : 'clinic'}`}>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d={online
+          ? 'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z'
+          : 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z'} /></svg>
+        {online ? 'Online' : 'At the clinic'}
+      </span>
+      {online && open && url && <a className="type-join" href={url} target="_blank" rel="noreferrer" title="Open the video consultation">Join meeting</a>}
+      {online && open && !url && <span className="small muted">Link on confirm</span>}
+    </div>
   );
 }

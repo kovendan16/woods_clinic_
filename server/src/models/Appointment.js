@@ -24,6 +24,8 @@ const appointmentSchema = new mongoose.Schema(
     // Answers to custom questions added to the booking form (label kept in case the question is later removed).
     extra: [{ _id: false, key: String, label: String, value: String }],
     // WhatsApp confirmation to the patient (see services/whatsapp.js).
+    // When staff marked the visit Completed (cleared if the status changes back)
+    completedAt: Date,
     whatsapp: { confirmSentAt: Date, confirmError: { type: String, maxlength: 300 } },
     // Online consultations: our own video room (/meet/<room>), an optional replacement link set by staff
     // (e.g. a Google Meet or Zoom link) and an optional backup link.
