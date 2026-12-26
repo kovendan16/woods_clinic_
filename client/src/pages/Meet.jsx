@@ -10,14 +10,20 @@ import { CLINIC, IMG } from '../data/site.js';
 const fmtTime = (d) => new Date(d).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-function Video({ stream, muted, mirror, label, off }) {
+const MicOffIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></svg>
+);
+
+function Video({ stream, muted, mirror, label, off, micOff, initial }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream || null; }, [stream]);
+  const noVideo = !stream || off || stream.getVideoTracks().length === 0;
   return (
     <div className="mt-tile">
       <video ref={ref} autoPlay playsInline muted={muted} style={mirror ? { transform: 'scaleX(-1)' } : undefined} />
-      {(!stream || off) && <div className="mt-avatar"><span>{(label || '?').charAt(0).toUpperCase()}</span></div>}
-      {label && <span className="mt-name">{label}</span>}
+      {noVideo && <div className="mt-avatar"><span>{(initial || label || '?').trim().charAt(0).toUpperCase()}</span>{stream && <em>Camera off</em>}</div>}
+      {label && <span className="mt-name">{micOff && <span className="mt-micoff" title="Microphone off"><MicOffIcon /></span>}{label}</span>}
+      {!label && micOff && <span className="mt-micoff solo" title="Microphone off"><MicOffIcon /></span>}
     </div>
   );
 }
@@ -98,6 +104,13 @@ export default function Meet() {
   // keepalive lets the request finish even while the tab is closing
   const sendLeave = () => { if (!me.current) return; fetch(`/api/meet/${room}/leave`, { method: 'POST', keepalive: true, credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ peer: me.current.peer }) }).catch(() => {}); };
   const signal = (to, type, data) => api(`/meet/${room}/signal`, { method: 'POST', body: { peer: me.current.peer, to, type, data } }).catch(() => {});
+  // Tell the others whether my mic and camera are on (they show "Camera off" / muted icon)
+  const myState = () => JSON.stringify({
+    type: 'state',
+    mic: Boolean(localRef.current?.getAudioTracks().some((t) => t.enabled)),
+    cam: Boolean(screenRef.current || localRef.current?.getVideoTracks().some((t) => t.enabled))
+  });
+  const sendState = () => { const m = myState(); for (const { dc } of Object.values(pcs.current)) if (dc?.readyState === 'open') dc.send(m); };
   const setRemote = (id, patch) => setRemotes((r) => ({ ...r, [id]: { ...(r[id] || {}), ...patch } }));
   const dropPeer = (id) => {
     const p = pcs.current[id]; if (p) { try { p.pc.close(); } catch { /* closed */ } delete pcs.current[id]; }
@@ -108,9 +121,11 @@ export default function Meet() {
     const pc = new RTCPeerConnection({ iceServers: me.current.iceServers });
     // Chat over WebRTC: a pre-agreed data channel on both sides, so no extra handshake is needed
     const dc = pc.createDataChannel('chat', { negotiated: true, id: 0 });
+    dc.onopen = () => { try { dc.send(myState()); } catch { /* closed */ } };
     dc.onmessage = (e) => {
       try {
         const m = JSON.parse(e.data);
+        if (m.type === 'state') { setRemote(id, { mic: m.mic !== false, cam: m.cam !== false }); return; }
         if (m.type === 'switch' && /^https:\/\/\S+$/i.test(m.url || '')) { setMoved(m.url); return; }
         if (!m.text) return;
         setChat((c) => [...c.slice(-199), { id: `${id}-${m.at}-${Math.random()}`, name: String(m.name || 'Guest').slice(0, 60), text: String(m.text).slice(0, 1000), at: Date.now(), mine: false }]);
@@ -245,19 +260,19 @@ export default function Meet() {
   }
   const isGMeet = /meet\.google\.com/i.test(info?.altLink || '');
 
-  const toggleMic = () => { const v = !mic; localRef.current?.getAudioTracks().forEach((t) => { t.enabled = v; }); setMic(v); };
-  const toggleCam = () => { const v = !cam; localRef.current?.getVideoTracks().forEach((t) => { t.enabled = v; }); setCam(v); };
+  const toggleMic = () => { const v = !mic; localRef.current?.getAudioTracks().forEach((t) => { t.enabled = v; }); setMic(v); sendState(); };
+  const toggleCam = () => { const v = !cam; localRef.current?.getVideoTracks().forEach((t) => { t.enabled = v; }); setCam(v); sendState(); };
   async function toggleShare() {
     const swap = (track) => Object.values(pcs.current).forEach(({ pc }) => { const s = pc.getSenders().find((x) => x.track?.kind === 'video' || (!x.track && x.transport)); s?.replaceTrack(track); });
     if (sharing) {
       screenRef.current?.getTracks().forEach((t) => t.stop()); screenRef.current = null;
-      swap(localRef.current?.getVideoTracks()[0] || null); setSharing(false); return;
+      swap(localRef.current?.getVideoTracks()[0] || null); setSharing(false); sendState(); return;
     }
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
       screenRef.current = s; const t = s.getVideoTracks()[0];
-      swap(t); setSharing(true);
-      t.onended = () => { screenRef.current = null; swap(localRef.current?.getVideoTracks()[0] || null); setSharing(false); };
+      swap(t); setSharing(true); sendState();
+      t.onended = () => { screenRef.current = null; swap(localRef.current?.getVideoTracks()[0] || null); setSharing(false); sendState(); };
     } catch { /* cancelled */ }
   }
   const copyLink = async () => { await navigator.clipboard?.writeText(window.location.href.split('?')[0]); setCopied(true); setTimeout(() => setCopied(false), 1800); };
@@ -288,7 +303,7 @@ export default function Meet() {
         <header className="mt-top"><a href="/" className="mt-brand"><img src={IMG.logo} alt="" />Woods Clinic</a><span className="mt-muted">Video consultation</span></header>
         <main className="mt-lobby">
           <div className="mt-preview">
-            <Video stream={local} muted mirror label={name || 'You'} off={!cam} />
+            <Video stream={local} muted mirror label={name || 'You'} off={!cam} micOff={!mic} />
             <div className="mt-prev-ctrl">
               <button className={`mt-round${mic ? '' : ' off'}`} onClick={toggleMic} aria-label={mic ? 'Mute microphone' : 'Unmute microphone'} disabled={!local}>{mic ? '🎙️' : '🔇'}</button>
               <button className={`mt-round${cam ? '' : ' off'}`} onClick={toggleCam} aria-label={cam ? 'Turn camera off' : 'Turn camera on'} disabled={!local?.getVideoTracks().length}>{cam ? '📷' : '🚫'}</button>
@@ -344,11 +359,11 @@ export default function Meet() {
           </div>
         ) : remoteList.map(([id, r]) => (
           <div key={id} className="mt-remote">
-            <Video stream={r.stream} label={`${r.name}${r.role === 'host' ? ' · Woods Clinic' : ''}`} />
+            <Video stream={r.stream} label={`${r.name}${r.role === 'host' ? ' · Woods Clinic' : ''}`} initial={r.name} off={r.cam === false} micOff={r.mic === false} />
             {r.state && r.state !== 'connected' && <span className="mt-state">{r.state === 'failed' ? 'Connection problem. Retrying…' : 'Connecting…'}</span>}
           </div>
         ))}
-        <div className="mt-self"><Video stream={sharing ? screenRef.current : local} muted mirror={!sharing} label="You" off={!cam && !sharing} /></div>
+        <div className="mt-self"><Video stream={sharing ? screenRef.current : local} muted mirror={!sharing} label="You" initial={name || 'You'} off={!cam && !sharing} micOff={!mic} /></div>
       </main>
       {moved && (
         <div className="mt-knock floating" role="alert"><span>The doctor moved this consultation to {/meet\.google\.com/i.test(moved) ? 'Google Meet' : 'another link'}.</span><a className="mt-btn primary" href={moved} target="_blank" rel="noreferrer" onClick={() => setMoved('')}>Open</a></div>
