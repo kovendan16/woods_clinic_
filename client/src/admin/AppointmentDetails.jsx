@@ -10,7 +10,6 @@ const MAX_MB = __FILE_MAX_MB__; // 4 MB on Vercel (its upload limit), 12 MB else
 const grid2 = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 };
 const inp = { minHeight: 40 };
 const size = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const waLink = (phone) => `https://wa.me/${phone.replace(/\D/g, '')}`;
 
 function Section({ title, children, right }) {
   return (
@@ -183,7 +182,6 @@ export default function AppointmentDetails({ a, user, form, onChanged }) {
               <div style={{ fontWeight: 500 }}>{a.phone}</div>
               <div className="row" style={{ gap: 6, marginTop: 6 }}>
                 <a className="mini" style={linkStyle} href={`tel:${a.phone.replace(/[^\d+]/g, '')}`}>Call</a>
-                <a className="mini" style={linkStyle} href={waLink(a.phone)} target="_blank" rel="noreferrer">WhatsApp</a>
               </div>
             </div>
             <div>
