@@ -22,6 +22,7 @@ import SeoSettings from './admin/SeoSettings.jsx';
 import BookingFormEditor from './admin/BookingFormEditor.jsx';
 import FollowUps from './admin/FollowUps.jsx';
 import NetworkStatus from './components/NetworkStatus.jsx';
+import Meet from './pages/Meet.jsx';
 
 export default function App() {
   return (
@@ -41,6 +42,9 @@ export default function App() {
           <Route path="blog/:slug" element={<BlogPost />} />
           <Route path="*" element={<NotFound />} />
         </Route>
+
+        {/* Video consultation room (patients and staff) */}
+        <Route path="meet/:room" element={<Meet />} />
 
         {/* Staff area: sign-in state is only checked here, not on public pages */}
         <Route element={<AuthProvider><Outlet /></AuthProvider>}>

@@ -27,7 +27,7 @@ export const Setting = mongoose.model('Setting', settingSchema);
 export function defaultRobots(s) {
   const base = `https://${(s.domain || 'woodsclinic.online').replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
   if (!s.allowBots) return 'User-agent: *\nDisallow: /';
-  return `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /staff\nDisallow: /api/\n\nSitemap: ${base}/sitemap.xml`;
+  return `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /staff\nDisallow: /meet\nDisallow: /api/\n\nSitemap: ${base}/sitemap.xml`;
 }
 
 let cache = null;

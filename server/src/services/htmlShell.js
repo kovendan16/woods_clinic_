@@ -54,6 +54,10 @@ async function metaFor(urlPath, s) {
   if (/^\/(admin|staff)(\/|$)/.test(clean)) {
     robots = 'noindex, nofollow';
     title = 'Woods Clinic staff area';
+  } else if (/^\/meet(\/|$)/.test(clean)) {
+    robots = 'noindex, nofollow';
+    title = 'Video consultation | Woods Clinic';
+    desc = 'Join your online consultation with Woods Clinic.';
   } else if (PAGE_META[clean]) {
     title = `${PAGE_META[clean][0]} | Woods Clinic`;
     desc = PAGE_META[clean][1];
@@ -107,7 +111,7 @@ export async function renderShell(req, res) {
   ].filter(Boolean).join('\n    ');
 
   // Custom code is added only on public pages, never in the staff area.
-  const isStaffArea = /^\/(admin|staff)(\/|$)/.test(req.path);
+  const isStaffArea = /^\/(admin|staff|meet)(\/|$)/.test(req.path);
   const out = html
     .replace(/<title>[\s\S]*?<\/title>/, '')
     .replace('<!--SEO_TAGS-->', tags)

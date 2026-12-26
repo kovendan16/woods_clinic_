@@ -25,6 +25,13 @@ const appointmentSchema = new mongoose.Schema(
     extra: [{ _id: false, key: String, label: String, value: String }],
     // WhatsApp confirmation to the patient (see services/whatsapp.js).
     whatsapp: { confirmSentAt: Date, confirmError: { type: String, maxlength: 300 } },
+    // Online consultations: our own video room (/meet/<room>), an optional replacement link set by staff
+    // (e.g. a Google Meet or Zoom link) and an optional backup link.
+    meeting: {
+      room: { type: String, maxlength: 40 },
+      link: { type: String, trim: true, maxlength: 500 },
+      altLink: { type: String, trim: true, maxlength: 500 }
+    },
     // The visit this one was booked from (via "Next appointment").
     followUpOf: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment' },
     // Attached reports (PDF/CSV), stored privately on disk; see routes/appointments.js.

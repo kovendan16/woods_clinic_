@@ -12,6 +12,7 @@ import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { getBookingForm } from '../models/FormConfig.js';
 import { notify } from '../models/Notification.js';
 import { alertAdmins, sendConfirmation } from '../services/whatsapp.js';
+import { syncMeeting } from '../services/meetings.js';
 
 const router = Router();
 
@@ -351,6 +352,7 @@ router.post('/staff', asyncHandler(async (req, res) => {
   const appt = await Appointment.create({ ...data, source: 'staff', status: 'Confirmed', handledBy: req.user._id, notes: str(req.body?.notes, 2000) });
   await notify({ type: 'staff-booking', appointment: appt._id, actor: req.user.name, actorId: req.user._id,
     title: `${req.user.name} booked ${data.name}`, body: `${niceDate(data.date)} at ${data.time} · ${data.service}` });
+  await syncMeeting(appt, { userId: req.user._id });
   const whatsapp = await sendConfirmation(appt);
   res.status(201).json({ item: appt, whatsapp });
 }));
@@ -390,6 +392,8 @@ router.patch('/:id', asyncHandler(async (req, res) => {
   } else if (moved) {
     await notify({ ...who, type: 'reschedule', title: `${appt.name} moved to ${niceDate(appt.date)} at ${appt.time}`, body: `Rescheduled by ${req.user.name}` });
   }
+  // Online consultations get their video room when confirmed; a reschedule moves its time window.
+  await syncMeeting(appt, { userId: req.user._id });
   let whatsapp;
   if (appt.status === 'Confirmed' && (statusChanged || moved)) whatsapp = await sendConfirmation(appt);
   res.json({ item: appt, whatsapp });
@@ -457,6 +461,7 @@ router.post('/:id/next', asyncHandler(async (req, res) => {
   const next = await Appointment.create({ ...data, status: 'Confirmed', source: 'staff', handledBy: req.user._id, followUpOf: appt._id, notes: str(b.notes, 2000) });
   await notify({ type: 'followup', appointment: next._id, actor: req.user.name, actorId: req.user._id,
     title: `Follow-up booked for ${data.name}`, body: `${niceDate(data.date)} at ${data.time} · by ${req.user.name}` });
+  await syncMeeting(next, { userId: req.user._id });
   const whatsapp = await sendConfirmation(next);
   res.status(201).json({ item: { ...next.toObject(), id: next._id }, whatsapp });
 }));

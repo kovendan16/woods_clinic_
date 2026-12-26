@@ -4,6 +4,7 @@ import { api, formatDate } from '../api.js';
 import { Status, useToast } from './ui.jsx';
 import { afterWhatsapp } from './whatsapp.js';
 import TimeSelect from '../components/TimeSelect.jsx';
+import { VideoCard } from './MeetingTools.jsx';
 import { ageGender, genderOptions, serviceOptions, todayISO as today } from '../components/booking.js';
 
 const MAX_MB = __FILE_MAX_MB__; // 4 MB on Vercel (its upload limit), 12 MB elsewhere
@@ -217,6 +218,8 @@ export default function AppointmentDetails({ a, user, form, onChanged }) {
           <div><button className="mini" disabled={notes === (a.notes || '')}>Save notes</button></div>
         </form>
       </Section>
+
+      {(a.consultationType === 'Online' || a.meeting?.room || a.meeting?.link) && <VideoCard a={a} onChanged={onChanged} Section={Section} />}
 
       <Section title="Next appointment">
         {related === null ? <span className="small muted">Loading…</span> : (

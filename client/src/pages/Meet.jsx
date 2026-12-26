@@ -1,0 +1,280 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { CLINIC, IMG } from '../data/site.js';
+
+/**
+ * Video consultation room (WebRTC, up to 4 people).
+ * Browsers connect directly to each other; the server only relays the handshake by polling.
+ */
+const fmtTime = (d) => new Date(d).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+function Video({ stream, muted, mirror, label, off }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream || null; }, [stream]);
+  return (
+    <div className="mt-tile">
+      <video ref={ref} autoPlay playsInline muted={muted} style={mirror ? { transform: 'scaleX(-1)' } : undefined} />
+      {(!stream || off) && <div className="mt-avatar"><span>{(label || '?').charAt(0).toUpperCase()}</span></div>}
+      {label && <span className="mt-name">{label}</span>}
+    </div>
+  );
+}
+
+export default function Meet() {
+  const { room } = useParams();
+  const [info, setInfo] = useState(null);
+  const [error, setError] = useState('');
+  const [phase, setPhase] = useState('lobby'); // lobby | joining | call | left
+  const [name, setName] = useState(() => localStorage.getItem('wc-meet-name') || '');
+  const [local, setLocal] = useState(null);
+  const [mediaError, setMediaError] = useState('');
+  const [mic, setMic] = useState(true);
+  const [cam, setCam] = useState(true);
+  const [sharing, setSharing] = useState(false);
+  const [remotes, setRemotes] = useState({}); // id -> { name, role, stream, state }
+  const [now, setNow] = useState(Date.now());
+  const [startedAt, setStartedAt] = useState(0);
+  const [copied, setCopied] = useState(false);
+
+  const me = useRef(null); // { peer, iceServers }
+  const pcs = useRef({}); // id -> { pc, queue: [] }
+  const localRef = useRef(null);
+  const screenRef = useRef(null);
+  const polling = useRef(false);
+
+  // Room details
+  useEffect(() => {
+    api(`/meet/${room}`).then((d) => { setInfo(d); if (d.staff && !localStorage.getItem('wc-meet-name')) setName(d.staff.name); }).catch((e) => setError(e.message));
+  }, [room]);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { document.title = 'Video consultation | Woods Clinic'; }, []);
+
+  // Camera + microphone preview
+  const startMedia = useCallback(async () => {
+    setMediaError('');
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true } });
+      localRef.current = s; setLocal(s); setCam(true); setMic(true);
+    } catch {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        localRef.current = s; setLocal(s); setCam(false);
+        setMediaError('Camera not available. You can still join with audio.');
+      } catch {
+        setMediaError('Please allow camera and microphone access in your browser, then press "Try again".');
+      }
+    }
+  }, []);
+  useEffect(() => { if (navigator.mediaDevices?.getUserMedia) startMedia(); else setMediaError('This browser does not support video calls. Please use Chrome, Safari or Edge.'); }, [startMedia]);
+  useEffect(() => () => { localRef.current?.getTracks().forEach((t) => t.stop()); screenRef.current?.getTracks().forEach((t) => t.stop()); }, []);
+
+  // keepalive lets the request finish even while the tab is closing
+  const sendLeave = () => { if (!me.current) return; fetch(`/api/meet/${room}/leave`, { method: 'POST', keepalive: true, credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ peer: me.current.peer }) }).catch(() => {}); };
+  const signal = (to, type, data) => api(`/meet/${room}/signal`, { method: 'POST', body: { peer: me.current.peer, to, type, data } }).catch(() => {});
+  const setRemote = (id, patch) => setRemotes((r) => ({ ...r, [id]: { ...(r[id] || {}), ...patch } }));
+  const dropPeer = (id) => {
+    const p = pcs.current[id]; if (p) { try { p.pc.close(); } catch { /* closed */ } delete pcs.current[id]; }
+    setRemotes((r) => { const n = { ...r }; delete n[id]; return n; });
+  };
+
+  function makePc(id, meta, initiator) {
+    const pc = new RTCPeerConnection({ iceServers: me.current.iceServers });
+    pcs.current[id] = { pc, queue: [], restarted: false };
+    const src = localRef.current;
+    if (src) src.getTracks().forEach((t) => pc.addTrack(t, src));
+    if (screenRef.current) {
+      const st = screenRef.current.getVideoTracks()[0];
+      const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
+      if (sender && st) sender.replaceTrack(st);
+    }
+    pc.onicecandidate = (e) => { if (e.candidate) signal(id, 'ice', e.candidate.toJSON()); };
+    pc.ontrack = (e) => setRemote(id, { stream: e.streams[0] });
+    pc.onconnectionstatechange = async () => {
+      setRemote(id, { state: pc.connectionState });
+      if (pc.connectionState === 'failed' && initiator && !pcs.current[id]?.restarted) {
+        pcs.current[id].restarted = true;
+        const offer = await pc.createOffer({ iceRestart: true }); await pc.setLocalDescription(offer); signal(id, 'offer', pc.localDescription.toJSON());
+      }
+    };
+    setRemote(id, { name: meta?.name || 'Guest', role: meta?.role, state: 'connecting' });
+    if (initiator) {
+      (async () => { const offer = await pc.createOffer(); await pc.setLocalDescription(offer); signal(id, 'offer', pc.localDescription.toJSON()); })();
+    }
+    return pcs.current[id];
+  }
+
+  async function onSignal(s, peersById) {
+    let entry = pcs.current[s.from];
+    if (s.type === 'bye') { dropPeer(s.from); return; }
+    if (!entry && s.type === 'offer') entry = makePc(s.from, peersById[s.from], false);
+    if (!entry) return;
+    const { pc } = entry;
+    if (s.type === 'offer') {
+      // Both sides offered at once: the side with the smaller id gives way
+      if (pc.signalingState !== 'stable' && me.current.peer > s.from) return;
+      await pc.setRemoteDescription(s.data);
+      const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
+      signal(s.from, 'answer', pc.localDescription.toJSON());
+      for (const c of entry.queue.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+    } else if (s.type === 'answer') {
+      if (pc.signalingState === 'have-local-offer') await pc.setRemoteDescription(s.data);
+      for (const c of entry.queue.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+    } else if (s.type === 'ice') {
+      if (pc.remoteDescription) await pc.addIceCandidate(s.data).catch(() => {}); else entry.queue.push(s.data);
+    }
+  }
+
+  async function pollLoop() {
+    if (!polling.current) return;
+    try {
+      const d = await api(`/meet/${room}/poll?peer=${me.current.peer}`);
+      const byId = Object.fromEntries(d.peers.map((p) => [p.peer, p]));
+      for (const s of d.signals) await onSignal(s, byId).catch(() => {});
+      // People who stopped polling have left
+      for (const id of Object.keys(pcs.current)) if (!byId[id]) dropPeer(id);
+      for (const p of d.peers) if (pcs.current[p.peer]) setRemote(p.peer, { name: p.name, role: p.role });
+    } catch (e) {
+      if (/left this meeting/i.test(e.message)) { polling.current = false; setPhase('left'); return; }
+    }
+    const allUp = Object.values(pcs.current).length > 0 && Object.values(pcs.current).every(({ pc }) => pc.connectionState === 'connected');
+    setTimeout(pollLoop, allUp ? 2500 : 900);
+  }
+
+  async function join() {
+    setError(''); setPhase('joining');
+    const nm = name.trim() || (info?.staff?.name ?? 'Guest');
+    localStorage.setItem('wc-meet-name', nm);
+    try {
+      const d = await api(`/meet/${room}/join`, { method: 'POST', body: { name: nm } });
+      me.current = { peer: d.peer, iceServers: d.iceServers };
+      for (const p of d.peers) makePc(p.peer, p, true);
+      setPhase('call'); setStartedAt(Date.now());
+      polling.current = true; pollLoop();
+    } catch (e) { setError(e.message); setPhase('lobby'); }
+  }
+
+  async function leave() {
+    polling.current = false;
+    if (me.current) {
+      const byes = Object.keys(pcs.current).map((id) => signal(id, 'bye', null));
+      await Promise.race([Promise.all(byes), new Promise((r) => setTimeout(r, 1500))]);
+      sendLeave();
+    }
+    Object.keys(pcs.current).forEach(dropPeer);
+    localRef.current?.getTracks().forEach((t) => t.stop());
+    screenRef.current?.getTracks().forEach((t) => t.stop());
+    setLocal(null); setPhase('left');
+  }
+  useEffect(() => {
+    const bye = () => { if (polling.current) sendLeave(); };
+    window.addEventListener('pagehide', bye);
+    return () => window.removeEventListener('pagehide', bye);
+  }, [room]);
+
+  const toggleMic = () => { const v = !mic; localRef.current?.getAudioTracks().forEach((t) => { t.enabled = v; }); setMic(v); };
+  const toggleCam = () => { const v = !cam; localRef.current?.getVideoTracks().forEach((t) => { t.enabled = v; }); setCam(v); };
+  async function toggleShare() {
+    const swap = (track) => Object.values(pcs.current).forEach(({ pc }) => { const s = pc.getSenders().find((x) => x.track?.kind === 'video' || (!x.track && x.transport)); s?.replaceTrack(track); });
+    if (sharing) {
+      screenRef.current?.getTracks().forEach((t) => t.stop()); screenRef.current = null;
+      swap(localRef.current?.getVideoTracks()[0] || null); setSharing(false); return;
+    }
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      screenRef.current = s; const t = s.getVideoTracks()[0];
+      swap(t); setSharing(true);
+      t.onended = () => { screenRef.current = null; swap(localRef.current?.getVideoTracks()[0] || null); setSharing(false); };
+    } catch { /* cancelled */ }
+  }
+  const copyLink = async () => { await navigator.clipboard?.writeText(window.location.href.split('?')[0]); setCopied(true); setTimeout(() => setCopied(false), 1800); };
+
+  // ---------- screens ----------
+  const isStaff = Boolean(info?.staff);
+  const opens = info ? new Date(info.opensAt).getTime() : 0;
+  const early = info && info.state === 'early' && now < opens;
+  const blocked = info && !isStaff && (info.state === 'ended' || info.state === 'cancelled' || info.state === 'replaced');
+  const wait = early ? Math.max(0, Math.round((opens - now) / 1000)) : 0;
+  const remoteList = Object.entries(remotes);
+
+  if (error && !info) {
+    return <div className="mt-page mt-center"><div className="mt-card"><img src={IMG.logo} alt="" className="mt-logo" /><h1>Meeting not found</h1><p>{error}</p><p className="mt-muted">Please check the link, or contact the clinic on {CLINIC.phone}.</p></div></div>;
+  }
+  if (phase === 'left') {
+    return (
+      <div className="mt-page mt-center"><div className="mt-card"><img src={IMG.logo} alt="" className="mt-logo" />
+        <h1>You left the consultation</h1><p className="mt-muted">Thank you for choosing Woods Clinic.</p>
+        <div className="mt-row"><button className="mt-btn primary" onClick={() => { setPhase('lobby'); startMedia(); }}>Rejoin</button><a className="mt-btn" href="/">Go to website</a></div>
+      </div></div>
+    );
+  }
+
+  if (phase !== 'call') {
+    return (
+      <div className="mt-page">
+        <header className="mt-top"><a href="/" className="mt-brand"><img src={IMG.logo} alt="" />Woods Clinic</a><span className="mt-muted">Video consultation</span></header>
+        <main className="mt-lobby">
+          <div className="mt-preview">
+            <Video stream={local} muted mirror label={name || 'You'} off={!cam} />
+            <div className="mt-prev-ctrl">
+              <button className={`mt-round${mic ? '' : ' off'}`} onClick={toggleMic} aria-label={mic ? 'Mute microphone' : 'Unmute microphone'} disabled={!local}>{mic ? '🎙️' : '🔇'}</button>
+              <button className={`mt-round${cam ? '' : ' off'}`} onClick={toggleCam} aria-label={cam ? 'Turn camera off' : 'Turn camera on'} disabled={!local?.getVideoTracks().length}>{cam ? '📷' : '🚫'}</button>
+            </div>
+          </div>
+          <div className="mt-join">
+            <h1>{info?.title || 'Video consultation'}</h1>
+            {info && <p className="mt-muted">{info.kind === 'instant' ? 'Instant meeting' : `Scheduled for ${fmtTime(info.startsAt)}`}{isStaff && info.patientName ? ` · ${info.patientName}` : ''}</p>}
+            {info?.people > 0 && <p className="mt-live">● {info.people} {info.people === 1 ? 'person is' : 'people are'} in the room</p>}
+            {mediaError && <p className="mt-warn">{mediaError} <button className="mt-link" onClick={startMedia}>Try again</button></p>}
+            <label className="mt-label" htmlFor="mt-name">Your name</label>
+            <input id="mt-name" className="mt-input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Enter your name" />
+            {early && !isStaff ? (
+              <div className="mt-wait"><strong>Opens in {wait > 3600 ? `${Math.floor(wait / 3600)}h ${Math.floor((wait % 3600) / 60)}m` : clock(wait)}</strong><span>You can join 30 minutes before your appointment. Keep this page open.</span></div>
+            ) : blocked ? (
+              <div className="mt-wait"><strong>{info.state === 'cancelled' ? 'This appointment was cancelled' : info.state === 'replaced' ? 'This link has been replaced' : 'This consultation has ended'}</strong><span>Please contact the clinic on {CLINIC.phone}.</span></div>
+            ) : (
+              <button className="mt-btn primary big" onClick={join} disabled={phase === 'joining' || !info}>{phase === 'joining' ? 'Joining…' : isStaff ? 'Start consultation' : 'Join now'}</button>
+            )}
+            {error && <p className="mt-warn">{error}</p>}
+            {info?.altLink && <p className="mt-muted small">Trouble joining? <a href={info.altLink} target="_blank" rel="noreferrer">Use the backup link</a></p>}
+            <p className="mt-muted small">Private and secure: video goes directly between you and the clinic.</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-page mt-call">
+      <header className="mt-top dark">
+        <span className="mt-brand"><img src={IMG.logo} alt="" />{info?.title || 'Consultation'}</span>
+        <span className="mt-timer">● {clock(Math.round((now - startedAt) / 1000))}</span>
+      </header>
+      <main className={`mt-grid n${Math.max(1, remoteList.length)}`}>
+        {remoteList.length === 0 ? (
+          <div className="mt-waiting">
+            <div className="mt-pulse" />
+            <h2>{isStaff ? 'Waiting for the patient to join…' : 'Waiting for the doctor to join…'}</h2>
+            <p>{isStaff ? 'Share the link with the patient if they do not have it yet.' : 'Please stay on this page. The doctor will join shortly.'}</p>
+            {isStaff && <button className="mt-btn" onClick={copyLink}>{copied ? 'Link copied' : 'Copy meeting link'}</button>}
+          </div>
+        ) : remoteList.map(([id, r]) => (
+          <div key={id} className="mt-remote">
+            <Video stream={r.stream} label={`${r.name}${r.role === 'host' ? ' · Woods Clinic' : ''}`} />
+            {r.state && r.state !== 'connected' && <span className="mt-state">{r.state === 'failed' ? 'Connection problem. Retrying…' : 'Connecting…'}</span>}
+          </div>
+        ))}
+        <div className="mt-self"><Video stream={sharing ? screenRef.current : local} muted mirror={!sharing} label="You" off={!cam && !sharing} /></div>
+      </main>
+      <footer className="mt-bar">
+        <button className={`mt-round${mic ? '' : ' off'}`} onClick={toggleMic} aria-label={mic ? 'Mute' : 'Unmute'} title={mic ? 'Mute' : 'Unmute'}>{mic ? '🎙️' : '🔇'}</button>
+        <button className={`mt-round${cam ? '' : ' off'}`} onClick={toggleCam} aria-label={cam ? 'Camera off' : 'Camera on'} title={cam ? 'Camera off' : 'Camera on'} disabled={!local?.getVideoTracks().length}>{cam ? '📷' : '🚫'}</button>
+        {navigator.mediaDevices?.getDisplayMedia && <button className={`mt-round hide-sm${sharing ? ' on' : ''}`} onClick={toggleShare} aria-label="Share screen" title="Share screen">🖥️</button>}
+        {isStaff && <button className="mt-round" onClick={copyLink} aria-label="Copy meeting link" title="Copy meeting link">{copied ? '✓' : '🔗'}</button>}
+        <button className="mt-round leave" onClick={leave} aria-label="Leave" title="Leave">📞</button>
+      </footer>
+      {info?.altLink && <a className="mt-backup" href={info.altLink} target="_blank" rel="noreferrer">Backup link</a>}
+    </div>
+  );
+}

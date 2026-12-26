@@ -8,7 +8,7 @@ import { pushNotification } from '../services/push.js';
  */
 const notificationSchema = new mongoose.Schema(
   {
-    type: { type: String, enum: ['booking', 'status', 'reschedule', 'followup', 'file', 'import', 'staff-booking'], required: true },
+    type: { type: String, enum: ['booking', 'status', 'reschedule', 'followup', 'file', 'import', 'staff-booking', 'meeting'], required: true },
     title: { type: String, required: true, maxlength: 200 },
     body: { type: String, maxlength: 500 },
     link: { type: String, maxlength: 300 },

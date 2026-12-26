@@ -18,6 +18,7 @@ import uploadRoutes from './routes/uploads.js';
 import adminRoutes from './routes/admin.js';
 import bookingFormRoutes from './routes/bookingForm.js';
 import notificationRoutes from './routes/notifications.js';
+import meetRoutes from './routes/meet.js';
 import seoRoutes from './routes/seo.js';
 import { renderShell } from './services/htmlShell.js';
 
@@ -60,6 +61,7 @@ app.use('/api/uploads', uploadRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/booking-form', bookingFormRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/meet', meetRoutes);
 app.use('/api', notFoundApi);
 
 // sitemap.xml and robots.txt (built from the database and blog folder)

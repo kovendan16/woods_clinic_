@@ -9,6 +9,7 @@ import { PageHead } from './AdminLayout.jsx';
 import { SERVICES, TIME_SLOTS } from '../data/site.js';
 import { downloadCSV, parseCSV } from './csv.js';
 import AppointmentDetails from './AppointmentDetails.jsx';
+import { InstantMeeting } from './MeetingTools.jsx';
 import { useNotify } from './notify.jsx';
 import TimeSelect from '../components/TimeSelect.jsx';
 import { addDays, ageGender, genderOptions, serviceOptions, todayISO, useBookingForm, weekOf } from '../components/booking.js';
@@ -267,6 +268,7 @@ export default function Appointments() {
         <button className="abtn secondary" onClick={() => fileRef.current?.click()} disabled={!!busy}><Icon name="upload" size={16} />{busy === 'import' ? 'Importing…' : 'Import CSV / Excel'}</button>
         <input ref={fileRef} type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={importCSV} />
         <button className="abtn secondary" onClick={downloadTemplate} title="Blank CSV with the right columns and example rows"><Icon name="download" size={16} />Template</button>
+        <InstantMeeting />
         <button className="abtn primary" onClick={() => setShowForm(!showForm)}><Icon name="plus" size={16} />New appointment</button>
       </PageHead>
 

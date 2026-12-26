@@ -1,3 +1,4 @@
+import { meetingLinks } from './meetings.js';
 /**
  * WhatsApp messages through the official WhatsApp Business Cloud API (Meta).
  *
@@ -36,10 +37,15 @@ export function waNumber(phone) {
 
 const niceDate = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const where = (a) => (a.consultationType === 'Online' ? 'online consultation' : 'at the clinic');
+const videoLine = (a) => {
+  const l = meetingLinks(a);
+  if (!l) return '';
+  return ` Join your video consultation here: ${l.main}` + (l.alt ? ` (backup link: ${l.alt})` : '') + '. The link opens 30 minutes before your time.';
+};
 
 /** The confirmation text, used for the manual wa.me link. */
 export function confirmText(a) {
-  return `Hello ${a.name}, your appointment at Woods Clinic is confirmed for ${niceDate(a.date)} at ${a.time} (${a.service}, ${where(a)}). `
+  return `Hello ${a.name}, your appointment at Woods Clinic is confirmed for ${niceDate(a.date)} at ${a.time} (${a.service}, ${where(a)}).${videoLine(a)} `
     + 'Please reply to this message if you need to change it. Thank you!';
 }
 export const confirmLink = (a) => `https://wa.me/${waNumber(a.phone)}?text=${encodeURIComponent(confirmText(a))}`;
@@ -76,7 +82,7 @@ export async function sendConfirmation(appt) {
   const link = confirmLink(appt);
   if (!whatsappReady()) return { sent: false, configured: false, link };
   try {
-    await send(waNumber(appt.phone), cfg().confirmTemplate, [appt.name, niceDate(appt.date), appt.time, `${appt.service}, ${where(appt)}`]);
+    await send(waNumber(appt.phone), cfg().confirmTemplate, [appt.name, niceDate(appt.date), appt.time, `${appt.service}, ${where(appt)}${meetingLinks(appt) ? `. Video link: ${meetingLinks(appt).main}` : ''}`]);
     appt.whatsapp = { confirmSentAt: new Date(), confirmError: '' };
     await appt.save();
     return { sent: true, configured: true, link };
