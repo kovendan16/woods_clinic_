@@ -10,6 +10,22 @@ import { CLINIC, IMG } from '../data/site.js';
 const fmtTime = (d) => new Date(d).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
+const PATHS = {
+  mic: 'M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z',
+  micOff: 'M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z',
+  cam: 'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z',
+  camOff: 'M21 6.5l-4 4V7c0-.55-.45-1-1-1H9.82L21 17.18V6.5zM3.27 2 2 3.27 4.73 6H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.21 0 .39-.08.54-.18L19.73 21 21 19.73 3.27 2z',
+  screen: 'M21 3H3c-1.11 0-2 .89-2 2v14c0 1.11.89 2 2 2h18c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 16.02H3V4.98h18v14.04zM10 12H8l4-4 4 4h-2v4h-4v-4z',
+  link: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+  chat: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z',
+  end: 'M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z',
+  out: 'M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.89 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z',
+  check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  send: 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z'
+};
+const I = ({ n, size = 24 }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false"><path fill="currentColor" d={PATHS[n]} /></svg>;
+
 const MicOffIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></svg>
 );
@@ -305,8 +321,8 @@ export default function Meet() {
           <div className="mt-preview">
             <Video stream={local} muted mirror label={name || 'You'} off={!cam} micOff={!mic} />
             <div className="mt-prev-ctrl">
-              <button className={`mt-round${mic ? '' : ' off'}`} onClick={toggleMic} aria-label={mic ? 'Mute microphone' : 'Unmute microphone'} disabled={!local}>{mic ? '🎙️' : '🔇'}</button>
-              <button className={`mt-round${cam ? '' : ' off'}`} onClick={toggleCam} aria-label={cam ? 'Turn camera off' : 'Turn camera on'} disabled={!local?.getVideoTracks().length}>{cam ? '📷' : '🚫'}</button>
+              <button className={`mt-round${mic ? '' : ' off'}`} onClick={toggleMic} aria-label={mic ? 'Mute microphone' : 'Unmute microphone'} disabled={!local}><I n={mic ? 'mic' : 'micOff'} /></button>
+              <button className={`mt-round${cam ? '' : ' off'}`} onClick={toggleCam} aria-label={cam ? 'Turn camera off' : 'Turn camera on'} disabled={!local?.getVideoTracks().length}><I n={cam ? 'cam' : 'camOff'} /></button>
             </div>
           </div>
           <div className="mt-join">
@@ -373,7 +389,7 @@ export default function Meet() {
       )}
       {chatOpen && (
         <aside className="mt-chat" aria-label="Chat">
-          <div className="mt-chat-head"><strong>Chat</strong><button className="mt-x" onClick={() => setChatOpen(false)} aria-label="Close chat">✕</button></div>
+          <div className="mt-chat-head"><strong>Chat</strong><button className="mt-x" onClick={() => setChatOpen(false)} aria-label="Close chat"><I n="close" size={20} /></button></div>
           <div className="mt-chat-list">
             {chat.length === 0 && <p className="mt-chat-empty">Messages are sent directly to the people in this call and are not saved.</p>}
             {chat.map((m) => (
@@ -387,18 +403,18 @@ export default function Meet() {
           {error && <p className="mt-chat-err">{error}</p>}
           <form className="mt-chat-form" onSubmit={sendChat}>
             <input className="mt-input" value={draft} maxLength={1000} onChange={(e) => setDraft(e.target.value)} placeholder="Type a message" aria-label="Message" autoFocus />
-            <button className="mt-btn primary" disabled={!draft.trim()}>Send</button>
+            <button className="mt-send" disabled={!draft.trim()} aria-label="Send message"><I n="send" size={20} /></button>
           </form>
         </aside>
       )}
       <footer className="mt-bar">
-        <button className={`mt-round${mic ? '' : ' off'}`} onClick={toggleMic} aria-label={mic ? 'Mute' : 'Unmute'} title={mic ? 'Mute' : 'Unmute'}>{mic ? '🎙️' : '🔇'}</button>
-        <button className={`mt-round${cam ? '' : ' off'}`} onClick={toggleCam} aria-label={cam ? 'Camera off' : 'Camera on'} title={cam ? 'Camera off' : 'Camera on'} disabled={!local?.getVideoTracks().length}>{cam ? '📷' : '🚫'}</button>
-        {navigator.mediaDevices?.getDisplayMedia && <button className={`mt-round hide-sm${sharing ? ' on' : ''}`} onClick={toggleShare} aria-label="Share screen" title="Share screen">🖥️</button>}
-        {isStaff && <button className="mt-round" onClick={copyLink} aria-label="Copy meeting link" title="Copy meeting link">{copied ? '✓' : '🔗'}</button>}
-        <button className={`mt-round${chatOpen ? ' on' : ''}`} onClick={() => setChatOpen((o) => !o)} aria-label="Chat" title="Chat">💬{unread > 0 && <span className="mt-badge">{unread}</span>}</button>
-        {isStaff && info?.altLink && <button className="mt-round" onClick={switchToBackup} aria-label={isGMeet ? 'Switch to Google Meet' : 'Switch to backup link'} title={isGMeet ? 'Switch everyone to Google Meet' : 'Switch everyone to the backup link'}>🔁</button>}
-        <button className="mt-round leave" onClick={leave} aria-label="Leave" title="Leave">📞</button>
+        <button className={`mt-round${mic ? '' : ' off'}`} onClick={toggleMic} aria-label={mic ? 'Mute' : 'Unmute'} title={mic ? 'Mute' : 'Unmute'}><I n={mic ? 'mic' : 'micOff'} /></button>
+        <button className={`mt-round${cam ? '' : ' off'}`} onClick={toggleCam} aria-label={cam ? 'Camera off' : 'Camera on'} title={cam ? 'Camera off' : 'Camera on'} disabled={!local?.getVideoTracks().length}><I n={cam ? 'cam' : 'camOff'} /></button>
+        {navigator.mediaDevices?.getDisplayMedia && <button className={`mt-round hide-sm${sharing ? ' on' : ''}`} onClick={toggleShare} aria-label={sharing ? 'Stop sharing' : 'Share screen'} title={sharing ? 'Stop sharing' : 'Share screen'}><I n="screen" /></button>}
+        {isStaff && <button className="mt-round" onClick={copyLink} aria-label="Copy meeting link" title="Copy meeting link"><I n={copied ? 'check' : 'link'} /></button>}
+        <button className={`mt-round${chatOpen ? ' on' : ''}`} onClick={() => setChatOpen((o) => !o)} aria-label="Chat" title="Chat"><I n="chat" />{unread > 0 && <span className="mt-badge">{unread}</span>}</button>
+        {isStaff && info?.altLink && <button className="mt-round" onClick={switchToBackup} aria-label={isGMeet ? 'Switch to Google Meet' : 'Switch to backup link'} title={isGMeet ? 'Switch everyone to Google Meet' : 'Switch everyone to the backup link'}><I n="out" /></button>}
+        <button className="mt-round leave" onClick={leave} aria-label="Leave" title="Leave call"><I n="end" size={26} /></button>
       </footer>
       {info?.altLink && <a className="mt-backup" href={info.altLink} target="_blank" rel="noreferrer">{isGMeet ? 'Open in Google Meet' : 'Backup link'}</a>}
     </div>
