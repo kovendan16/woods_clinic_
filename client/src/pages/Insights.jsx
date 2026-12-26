@@ -28,7 +28,7 @@ function Player({ video, onClose }) {
         </div>
         <div style={{ position: 'relative', aspectRatio: '16 / 9', borderRadius: 16, overflow: 'hidden', background: '#000' }}>
           <iframe title={video.title} src={`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0`}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
         </div>
         <a href={`https://www.youtube.com/watch?v=${video.id}`} target="_blank" rel="noreferrer" className="small" style={{ display: 'inline-block', marginTop: 10, color: '#fff', textDecoration: 'underline' }}>Open on YouTube</a>

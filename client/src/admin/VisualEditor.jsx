@@ -47,7 +47,7 @@ const toHtml = (md) => {
 const toMarkdown = (html) => td.turndown(html || '').replace(/\n{3,}/g, '\n\n').trim();
 
 function videoBox(src) {
-  return `<div class="ve-video" contenteditable="false"><iframe src="${src}" title="Video" allowfullscreen></iframe></div>`;
+  return `<div class="ve-video" contenteditable="false"><iframe src="${src}" title="Video" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

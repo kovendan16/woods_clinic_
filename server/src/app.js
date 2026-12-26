@@ -28,7 +28,10 @@ app.use(
   helmet({
     // The admin can add custom scripts (Analytics etc.), so the CSP is left to the host.
     contentSecurityPolicy: false,
-    crossOriginEmbedderPolicy: false
+    crossOriginEmbedderPolicy: false,
+    // YouTube embeds need to know which site they are on (error 153 otherwise).
+    // This sends only the site address to other sites, never full page URLs.
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
   })
 );
 app.use(cors({ origin: env.clientOrigin, credentials: true }));

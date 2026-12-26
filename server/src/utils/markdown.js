@@ -48,7 +48,7 @@ function clean(raw, { domain = '', extNofollow = true, extNewTab = true } = {}) 
     allowedAttributes: {
       a: ['href', 'title', 'rel', 'target'],
       img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
-      iframe: ['src', 'width', 'height', 'allow', 'allowfullscreen', 'title', 'loading'],
+      iframe: ['src', 'width', 'height', 'allow', 'allowfullscreen', 'title', 'loading', 'referrerpolicy'],
       div: ['data-embed'],
       '*': ['id']
     },
@@ -58,6 +58,8 @@ function clean(raw, { domain = '', extNofollow = true, extNewTab = true } = {}) 
     exclusiveFilter: (frame) => frame.tag === 'iframe' && !frame.attribs.src,
     transformTags: {
       img: (tag, attribs) => ({ tagName: 'img', attribs: { ...attribs, loading: 'lazy' } }),
+      // YouTube needs the site address to play embedded videos (error 153 otherwise)
+      iframe: (tag, attribs) => ({ tagName: 'iframe', attribs: { ...attribs, referrerpolicy: 'strict-origin-when-cross-origin', allow: attribs.allow || 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share', loading: 'lazy' } }),
       a: (tag, attribs) => {
         const href = attribs.href || '';
         let external = false;
