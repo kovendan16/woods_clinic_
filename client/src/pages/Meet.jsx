@@ -43,6 +43,7 @@ export default function Meet() {
   const [chatOpen, setChatOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [draft, setDraft] = useState('');
+  const [moved, setMoved] = useState(''); // the doctor moved the call to the backup link (Google Meet)
   const chatOpenRef = useRef(false);
   const chatEnd = useRef(null);
 
@@ -110,6 +111,7 @@ export default function Meet() {
     dc.onmessage = (e) => {
       try {
         const m = JSON.parse(e.data);
+        if (m.type === 'switch' && /^https:\/\/\S+$/i.test(m.url || '')) { setMoved(m.url); return; }
         if (!m.text) return;
         setChat((c) => [...c.slice(-199), { id: `${id}-${m.at}-${Math.random()}`, name: String(m.name || 'Guest').slice(0, 60), text: String(m.text).slice(0, 1000), at: Date.now(), mine: false }]);
         if (!chatOpenRef.current) setUnread((n) => n + 1);
@@ -234,6 +236,15 @@ export default function Meet() {
     setDraft('');
   }
 
+  // Doctor: move everyone to the backup link (e.g. Google Meet) when our call is not working well
+  function switchToBackup() {
+    const url = info?.altLink; if (!url) return;
+    const msg = JSON.stringify({ type: 'switch', url });
+    for (const { dc } of Object.values(pcs.current)) if (dc?.readyState === 'open') dc.send(msg);
+    window.open(url, '_blank', 'noopener');
+  }
+  const isGMeet = /meet\.google\.com/i.test(info?.altLink || '');
+
   const toggleMic = () => { const v = !mic; localRef.current?.getAudioTracks().forEach((t) => { t.enabled = v; }); setMic(v); };
   const toggleCam = () => { const v = !cam; localRef.current?.getVideoTracks().forEach((t) => { t.enabled = v; }); setCam(v); };
   async function toggleShare() {
@@ -309,7 +320,7 @@ export default function Meet() {
               <button className="mt-btn primary big" onClick={join} disabled={phase === 'joining' || !info}>{phase === 'joining' ? 'Joining…' : isStaff ? 'Start consultation' : 'Join now'}</button>
             )}
             {error && <p className="mt-warn">{error}</p>}
-            {info?.altLink && <p className="mt-muted small">Trouble joining? <a href={info.altLink} target="_blank" rel="noreferrer">Use the backup link</a></p>}
+            {info?.altLink && <p className="mt-muted small">Trouble joining? <a href={info.altLink} target="_blank" rel="noreferrer">{isGMeet ? 'Join on Google Meet instead' : 'Use the backup link'}</a></p>}
             <p className="mt-muted small">Private and secure: video goes directly between you and the clinic.</p>
           </div>
         </main>
@@ -339,6 +350,9 @@ export default function Meet() {
         ))}
         <div className="mt-self"><Video stream={sharing ? screenRef.current : local} muted mirror={!sharing} label="You" off={!cam && !sharing} /></div>
       </main>
+      {moved && (
+        <div className="mt-knock floating" role="alert"><span>The doctor moved this consultation to {/meet\.google\.com/i.test(moved) ? 'Google Meet' : 'another link'}.</span><a className="mt-btn primary" href={moved} target="_blank" rel="noreferrer" onClick={() => setMoved('')}>Open</a></div>
+      )}
       {knock && (
         <div className="mt-knock floating" role="status"><span><strong>{knock.name}</strong> is waiting to join.</span><button className="mt-btn primary" onClick={admit}>Let in</button></div>
       )}
@@ -368,9 +382,10 @@ export default function Meet() {
         {navigator.mediaDevices?.getDisplayMedia && <button className={`mt-round hide-sm${sharing ? ' on' : ''}`} onClick={toggleShare} aria-label="Share screen" title="Share screen">🖥️</button>}
         {isStaff && <button className="mt-round" onClick={copyLink} aria-label="Copy meeting link" title="Copy meeting link">{copied ? '✓' : '🔗'}</button>}
         <button className={`mt-round${chatOpen ? ' on' : ''}`} onClick={() => setChatOpen((o) => !o)} aria-label="Chat" title="Chat">💬{unread > 0 && <span className="mt-badge">{unread}</span>}</button>
+        {isStaff && info?.altLink && <button className="mt-round" onClick={switchToBackup} aria-label={isGMeet ? 'Switch to Google Meet' : 'Switch to backup link'} title={isGMeet ? 'Switch everyone to Google Meet' : 'Switch everyone to the backup link'}>🔁</button>}
         <button className="mt-round leave" onClick={leave} aria-label="Leave" title="Leave">📞</button>
       </footer>
-      {info?.altLink && <a className="mt-backup" href={info.altLink} target="_blank" rel="noreferrer">Backup link</a>}
+      {info?.altLink && <a className="mt-backup" href={info.altLink} target="_blank" rel="noreferrer">{isGMeet ? 'Open in Google Meet' : 'Backup link'}</a>}
     </div>
   );
 }

@@ -1,6 +1,13 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 import { Meeting } from '../models/Meeting.js';
+import { getSettings } from '../models/Setting.js';
+
+/** The clinic's default Google Meet backup link ('' if not set). */
+export async function defaultBackup() {
+  const s = await getSettings();
+  return isUrl(s.meetBackup) ? s.meetBackup.trim() : '';
+}
 
 // Appointment times are clinic local time (India by default).
 const TZ = process.env.CLINIC_TZ_OFFSET || '+05:30';
@@ -46,8 +53,10 @@ export async function syncMeeting(appt, { force = false, userId } = {}) {
   const startsAt = startsAtFor(appt.date, appt.time);
   if (!room) {
     const code = newRoom();
-    await Meeting.create({ room: code, kind: 'appointment', appointment: appt._id, startsAt, ...windowFor(startsAt), altLink: appt.meeting?.altLink || '', createdBy: userId });
-    appt.meeting = { ...(appt.meeting?.toObject?.() || appt.meeting || {}), room: code };
+    // New link: the clinic's default Google Meet becomes the backup unless one is already set
+    const altLink = appt.meeting?.altLink || (await defaultBackup());
+    await Meeting.create({ room: code, kind: 'appointment', appointment: appt._id, startsAt, ...windowFor(startsAt), altLink, createdBy: userId });
+    appt.meeting = { ...(appt.meeting?.toObject?.() || appt.meeting || {}), room: code, altLink };
     await appt.save();
   } else {
     await Meeting.updateOne({ room }, { startsAt, ...windowFor(startsAt), altLink: appt.meeting?.altLink || '' });
@@ -58,10 +67,11 @@ export async function syncMeeting(appt, { force = false, userId } = {}) {
 /** A meeting that is not tied to an appointment, open right away for a few hours. */
 export async function createInstant({ title, altLink, userId }) {
   const room = newRoom();
+  if (altLink === undefined) altLink = await defaultBackup(); // not given: use the clinic default
   const now = new Date();
   const m = await Meeting.create({
     room, kind: 'instant', title: title || 'Video consultation', startsAt: now, opensAt: now,
-    closesAt: new Date(now.getTime() + INSTANT_HOURS * 3600000), altLink: isUrl(altLink) ? altLink.trim() : '', createdBy: userId
+    closesAt: new Date(now.getTime() + INSTANT_HOURS * 3600000), altLink: isUrl(altLink) ? String(altLink).trim() : '', createdBy: userId
   });
   return { room, url: roomUrl(room), altLink: m.altLink, closesAt: m.closesAt };
 }

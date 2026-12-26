@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, formatDate } from '../api.js';
 import { useToast } from './ui.jsx';
 import Icon from '../components/Icons.jsx';
@@ -12,6 +12,15 @@ async function copy(text, toast) {
   try { await navigator.clipboard.writeText(text); toast('Link copied'); } catch { window.prompt('Copy this link', text); }
 }
 
+/** Opens Google's "new meeting" page (needs the doctor's Google account); paste the link it gives. */
+const NewMeet = () => <a className="small" href="https://meet.google.com/new" target="_blank" rel="noreferrer">Create a new Google Meet ↗</a>;
+
+function useDefaultBackup() {
+  const [v, setV] = useState(null);
+  useEffect(() => { api('/meet/settings/backup').then((d) => setV(d.meetBackup || '')).catch(() => setV('')); }, []);
+  return [v, setV];
+}
+
 function LinkBox({ url }) {
   return <input className="input" readOnly value={url} onFocus={(e) => e.target.select()} style={{ minHeight: 38, fontSize: 13 }} aria-label="Meeting link" />;
 }
@@ -23,6 +32,7 @@ export function VideoCard({ a, onChanged, Section }) {
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState('');
   const main = m.link || (m.room ? roomLink(m.room) : '');
+  const [def] = useDefaultBackup();
 
   async function send(body, msg) {
     setBusy(Object.keys(body)[0]);
@@ -44,6 +54,7 @@ export function VideoCard({ a, onChanged, Section }) {
           <span className="small muted">Paste a Google Meet or Zoom link here to use it instead of the clinic video room.</span>
           <label className="small muted" htmlFor={`ma-${a.id}`}>Backup link (Google Meet)</label>
           <input id={`ma-${a.id}`} className="input" style={{ minHeight: 40 }} placeholder="https://meet.google.com/…" value={edit.altLink} onChange={(e) => setEdit({ ...edit, altLink: e.target.value })} />
+          <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}><NewMeet />{def && def !== edit.altLink && <button type="button" className="mini text" onClick={() => setEdit({ ...edit, altLink: def })}>Use clinic Google Meet</button>}</div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <button className="mini primary" disabled={!!busy}>{busy === 'link' ? 'Saving…' : 'Save'}</button>
             <button type="button" className="mini" onClick={() => setEdit(null)}>Cancel</button>
@@ -76,16 +87,21 @@ export function VideoCard({ a, onChanged, Section }) {
 export function InstantMeeting() {
   const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ title: '', altLink: '' });
+  const [f, setF] = useState({ title: '', altLink: '', useBackup: true, saveDefault: false });
+  const [def, setDef] = useDefaultBackup();
+  useEffect(() => { if (open && def) setF((x) => (x.altLink ? x : { ...x, altLink: def })); }, [open, def]);
   const [made, setMade] = useState(null);
   const [busy, setBusy] = useState(false);
-  const close = () => { setOpen(false); setMade(null); setF({ title: '', altLink: '' }); };
+  const close = () => { setOpen(false); setMade(null); setF({ title: '', altLink: def || '', useBackup: true, saveDefault: false }); };
 
   async function create(e) {
     e.preventDefault();
-    if (!isHttps(f.altLink)) { toast('The backup link must start with https://'); return; }
+    const alt = f.useBackup ? f.altLink.trim() : '';
+    if (!isHttps(alt)) { toast('The Google Meet link must start with https://'); return; }
     setBusy(true);
-    try { const d = await api('/meet/instant/new', { method: 'POST', body: f }); setMade({ ...d, url: roomLink(d.room) }); } catch (err) { toast(err.message); } finally { setBusy(false); }
+    try {
+      if (f.saveDefault && alt && alt !== def) { await api('/meet/settings/backup', { method: 'PUT', body: { meetBackup: alt } }); setDef(alt); }
+      const d = await api('/meet/instant/new', { method: 'POST', body: { title: f.title, altLink: alt } }); setMade({ ...d, url: roomLink(d.room) }); } catch (err) { toast(err.message); } finally { setBusy(false); }
   }
   const text = made ? `Please join the Woods Clinic video consultation: ${made.url}${made.altLink ? `\nBackup link: ${made.altLink}` : ''}` : '';
 
@@ -100,7 +116,18 @@ export function InstantMeeting() {
               <form className="stack" style={{ gap: 10 }} onSubmit={create}>
                 <p className="small muted" style={{ margin: 0 }}>Start a video call now and send the link to the patient. The link works for 12 hours.</p>
                 <div className="field"><label htmlFor="im-t">Title (optional)</label><input id="im-t" className="input" maxLength={120} placeholder="e.g. Follow-up with Priya" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
-                <div className="field"><label htmlFor="im-a">Backup Google Meet link (optional)</label><input id="im-a" className="input" placeholder="https://meet.google.com/…" value={f.altLink} onChange={(e) => setF({ ...f, altLink: e.target.value })} /></div>
+                <label className="row small" style={{ gap: 8, cursor: 'pointer' }}><input type="checkbox" checked={f.useBackup} onChange={(e) => setF({ ...f, useBackup: e.target.checked })} /> Add a Google Meet backup link</label>
+                {f.useBackup && (
+                  <div className="field">
+                    <label htmlFor="im-a">Google Meet link</label>
+                    <input id="im-a" className="input" placeholder="https://meet.google.com/abc-defg-hij" value={f.altLink} onChange={(e) => setF({ ...f, altLink: e.target.value })} />
+                    <div className="row" style={{ gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
+                      <NewMeet />
+                      {f.altLink.trim() && f.altLink.trim() !== def && <label className="row small" style={{ gap: 6, cursor: 'pointer' }}><input type="checkbox" checked={f.saveDefault} onChange={(e) => setF({ ...f, saveDefault: e.target.checked })} /> Save as clinic default (added to every new video link)</label>}
+                    </div>
+                    {def && <span className="small muted">Clinic default: {def}</span>}
+                  </div>
+                )}
                 <div className="row" style={{ gap: 8 }}><button className="abtn primary" disabled={busy}>{busy ? 'Creating…' : 'Create meeting'}</button><button type="button" className="abtn secondary" onClick={close}>Cancel</button></div>
               </form>
             ) : (

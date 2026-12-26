@@ -9,7 +9,8 @@ import { User } from '../models/User.js';
 import { Appointment } from '../models/Appointment.js';
 import { Meeting, MeetPeer, MeetSignal } from '../models/Meeting.js';
 import { notify } from '../models/Notification.js';
-import { createInstant, iceServers, isUrl, meetingLinks, roomUrl, syncMeeting } from '../services/meetings.js';
+import { Setting, clearSettingsCache } from '../models/Setting.js';
+import { createInstant, defaultBackup, iceServers, isUrl, meetingLinks, roomUrl, syncMeeting } from '../services/meetings.js';
 
 /**
  * Video consultations: our own WebRTC calls.
@@ -162,9 +163,22 @@ router.post('/:room/leave', asyncHandler(async (req, res) => {
 // ---- Staff: instant meetings and appointment links ----
 const staffOnly = [requireAuth, requirePermission('appointments')];
 
+/** The clinic's default Google Meet backup link. */
+router.get('/settings/backup', ...staffOnly, asyncHandler(async (req, res) => {
+  res.json({ meetBackup: await defaultBackup() });
+}));
+router.put('/settings/backup', ...staffOnly, asyncHandler(async (req, res) => {
+  const v = String(req.body?.meetBackup || '').trim();
+  if (v && !isUrl(v)) throw new HttpError(400, 'The Google Meet link must start with https://');
+  await Setting.findOneAndUpdate({ key: 'site' }, { $set: { meetBackup: v } }, { upsert: true });
+  clearSettingsCache();
+  res.json({ meetBackup: v });
+}));
+
 /** Start a meeting now (not tied to an appointment). */
 router.post('/instant/new', ...staffOnly, asyncHandler(async (req, res) => {
-  const altLink = String(req.body?.altLink || '').trim();
+  const given = req.body?.altLink;
+  const altLink = given === undefined || given === null ? undefined : String(given).trim();
   if (altLink && !isUrl(altLink)) throw new HttpError(400, 'The backup link must start with https://');
   res.status(201).json(await createInstant({ title: String(req.body?.title || '').trim().slice(0, 120), altLink, userId: req.user._id }));
 }));

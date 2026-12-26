@@ -17,7 +17,9 @@ const settingSchema = new mongoose.Schema(
     footCode: { type: String, default: '', maxlength: 20000 },
     // Blog page hero banner (empty = the built-in clinic photo)
     blogHeroImage: { type: String, default: '', maxlength: 500 },
-    blogHeroAlt: { type: String, default: '', maxlength: 200 }
+    blogHeroAlt: { type: String, default: '', maxlength: 200 },
+    // Clinic's Google Meet room, added as the backup link to every new video consultation
+    meetBackup: { type: String, default: '', trim: true, maxlength: 300 }
   },
   { timestamps: true }
 );
