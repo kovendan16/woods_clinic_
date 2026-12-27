@@ -45,7 +45,7 @@ export function StaffLogin() {
     setError('');
     setBusy(true);
     try {
-      await api('/auth/forgot-password', { method: 'POST', body: { email: f.email || lastEmail(), note: forgot.note } });
+      await api('/auth/forgot-password', { method: 'POST', body: { who: forgot.who, note: forgot.note } });
       setForgot({ ...forgot, sent: true });
     } catch (err) {
       setError(err.message);
@@ -79,14 +79,15 @@ export function StaffLogin() {
             <div className="approve-wait" role="status">
               <div className="approve-icon ok" aria-hidden="true"><Icon name="check" size={28} /></div>
               <h1 style={{ fontSize: 28 }}>Request sent</h1>
-              <p className="muted">Your message is now in the admin dashboard. The clinic admin will set a new password and share it with you.</p>
+              <p className="muted">Your request is now in the admin dashboard. The clinic admin will set a new password and share it with you.</p>
               <p className="small muted">In a hurry? Call or message the admin and tell them you sent the request.</p>
               <button type="button" className="abtn secondary" style={{ justifyContent: 'center' }} onClick={() => { setForgot(null); setF({ ...f, password: '' }); }}>← Back to sign in</button>
             </div>
           ) : (
             <>
-              <div><h1 style={{ fontSize: 30 }}>Forgot password?</h1><p className="muted" style={{ marginTop: 6 }}>Send a message to the clinic admin. They will set a new password for you.</p></div>
-              <div className="field"><label htmlFor="f-note">Your name and message</label><textarea id="f-note" className="input" rows={4} maxLength={500} required minLength={3} autoFocus placeholder="For example: Priya from reception. I forgot my password, please call me on my mobile." value={forgot.note} onChange={(e) => setForgot({ ...forgot, note: e.target.value })} /></div>
+              <div><h1 style={{ fontSize: 30 }}>Forgot password?</h1><p className="muted" style={{ marginTop: 6 }}>Send a request to the clinic admin. They will set a new password for you.</p></div>
+              <div className="field"><label htmlFor="f-who">Your email or name</label><input id="f-who" className="input" autoComplete="username" maxLength={200} required minLength={2} autoFocus placeholder="For example: priya@woodsclinic.in or Priya Raman" value={forgot.who} onChange={(e) => setForgot({ ...forgot, who: e.target.value })} /></div>
+              <div className="field"><label htmlFor="f-note">Message to the admin (optional)</label><textarea id="f-note" className="input" rows={3} maxLength={500} placeholder="For example: please call me on my mobile" value={forgot.note} onChange={(e) => setForgot({ ...forgot, note: e.target.value })} /></div>
               {error && <div className="error-box" role="alert">{error}</div>}
               <button className="abtn primary" style={{ justifyContent: 'center', minHeight: 50, fontSize: 16 }} disabled={busy}>{busy ? 'Sending…' : 'Send request to admin'}</button>
               <button type="button" className="mini text" style={{ alignSelf: 'center' }} onClick={() => { setForgot(null); setError(''); }}>← Back to sign in</button>
@@ -101,7 +102,7 @@ export function StaffLogin() {
           <div className="field"><label htmlFor="s-pass">Password</label><input id="s-pass" className="input" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></div>
           {error && <div className="error-box" role="alert">{error}</div>}
           <button className="abtn primary" style={{ justifyContent: 'center', minHeight: 50, fontSize: 16 }} disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-          <button type="button" className="mini text" style={{ alignSelf: 'center' }} onClick={() => { setForgot({ note: '', sent: false }); setError(''); }}>Forgot password?</button>
+          <button type="button" className="mini text" style={{ alignSelf: 'center' }} onClick={() => { setForgot({ who: f.email || lastEmail(), note: '', sent: false }); setError(''); }}>Forgot password?</button>
           <p className="small muted" style={{ textAlign: 'center' }}>Are you the clinic admin? <Link to="/admin/login">Admin login</Link></p>
           <Link to="/" className="small muted" style={{ alignSelf: 'center' }}>← Back to website</Link>
         </form>

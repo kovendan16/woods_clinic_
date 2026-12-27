@@ -296,8 +296,8 @@ export default function Staff() {
                 <div style={{ minWidth: 0 }}>
                   {u
                     ? <div style={{ fontWeight: 600 }}>{u.name} <span className="small muted" style={{ fontWeight: 400 }}>· {u.email}</span></div>
-                    : <div style={{ fontWeight: 600 }}>Message from the staff login page</div>}
-                  {u && chosen === r.userId && r.matchedBy && <div className="small" style={{ color: r.matchedBy === 'email' ? 'var(--forest)' : '#7A5200' }}>{r.matchedBy === 'email' ? 'Recognised from the email last used to sign in on that device' : 'Found from the name in the message: check it is the right person'}</div>}
+                    : <div style={{ fontWeight: 600 }}>{r.who ? `"${r.who}"` : 'Request from the staff login page'} <span className="small muted" style={{ fontWeight: 400 }}>· no account matched</span></div>}
+                  {u && chosen === r.userId && r.matchedBy && <div className="small" style={{ color: r.matchedBy === 'message' ? '#7A5200' : 'var(--forest)' }}>{r.matchedBy === 'email' ? 'Matched by the email they entered' : r.matchedBy === 'name' ? `Matched by the name they entered (${r.who})` : 'Found from the name in the message: check it is the right person'}</div>}
                   {r.note && <div style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>"{r.note}"</div>}
                   <div className="small muted" style={{ marginTop: 4 }}>Sent {ago(r.at)} from {r.device}{r.ip ? `, IP ${r.ip}` : ''}</div>
                 </div>

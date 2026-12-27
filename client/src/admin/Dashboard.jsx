@@ -115,7 +115,7 @@ export default function Dashboard() {
           {resets.slice(0, 5).map((r) => (
             <div key={r.id} className="reset-req">
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{r.name ? <>{r.name} <span className="small muted" style={{ fontWeight: 400 }}>· {r.email}</span></> : 'Message from the staff login page'}</div>
+                <div style={{ fontWeight: 600 }}>{r.name ? <>{r.name} <span className="small muted" style={{ fontWeight: 400 }}>· {r.email}</span></> : <>{r.who ? `"${r.who}"` : 'Request from the staff login page'} <span className="small muted" style={{ fontWeight: 400 }}>· no account matched</span></>}</div>
                 {r.matchedBy === 'message' && <div className="small" style={{ color: '#7A5200' }}>Found from the name in the message: check it is the right person</div>}
                 {r.note && <div style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>"{r.note}"</div>}
                 <div className="small muted" style={{ marginTop: 4 }}>{new Date(r.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {r.device}</div>

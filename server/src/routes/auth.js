@@ -103,20 +103,29 @@ async function userFromMessage(note) {
 }
 
 router.post('/forgot-password', forgotLimiter, asyncHandler(async (req, res) => {
-  const note = stripTags(typeof req.body?.note === 'string' ? req.body.note : '').trim().slice(0, 500);
-  if (note.length < 3) throw new HttpError(400, 'Please write your name and a short message for the admin.');
-  const email = clean(typeof req.body?.email === 'string' ? req.body.email : '').toLowerCase().slice(0, 200);
-  let user = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? await User.findOne({ email, active: true }) : null;
-  let matchedBy = user ? 'email' : undefined;
-  if (!user) { user = await userFromMessage(note); if (user) matchedBy = 'message'; }
+  const txt = (v, n) => stripTags(typeof v === 'string' ? v : '').trim().slice(0, n);
+  const who = txt(req.body?.who, 200); // email or name, as the staff member typed it
+  const note = txt(req.body?.note, 500);
+  if (who.length < 2) throw new HttpError(400, 'Please enter your email or your name.');
+  let user = null;
+  let matchedBy;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who)) {
+    user = await User.findOne({ email: who.toLowerCase(), active: true });
+    if (user) matchedBy = 'email';
+  } else {
+    const norm = (n) => n.toLowerCase().replace(/^(dr|mr|mrs|ms|miss)\.?\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    const same = (await User.find({ active: true }).select('name').lean()).filter((u) => norm(u.name) === norm(who));
+    if (same.length === 1) { user = await User.findById(same[0]._id); matchedBy = 'name'; }
+  }
+  if (!user) { user = await userFromMessage(`${who} ${note}`); if (user) matchedBy = 'message'; }
   const device = deviceName(req.get('user-agent'));
   if (user) await PasswordReset.updateMany({ user: user._id, status: 'pending' }, { status: 'dismissed', handledBy: 'Replaced by a newer request', handledAt: new Date() });
-  const r = await PasswordReset.create({ user: user?._id, matchedBy, note, ip: ipOf(req), device });
+  const r = await PasswordReset.create({ user: user?._id, matchedBy, who, note: note || undefined, ip: ipOf(req), device });
   await notify({
-    type: 'password', perm: 'staff', actor: user?.name || 'Staff login page',
+    type: 'password', perm: 'staff', actor: user?.name || who,
     link: user ? `/admin/staff?reset=${user._id}` : `/admin/staff?request=${r._id}`,
-    title: user ? `${user.name} forgot their password` : 'Forgot password request from the staff login',
-    body: `"${note}"`
+    title: user ? `${user.name} forgot their password` : `Forgot password request: ${who}`,
+    body: note ? `"${note}"` : user ? `${user.email} asked for a new password` : 'No account matched what they typed. Pick the account on the Staff page.'
   });
   res.json({ ok: true });
 }));
