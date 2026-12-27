@@ -7,7 +7,7 @@ import { Status, useToast } from './ui.jsx';
 import { afterWhatsapp } from './whatsapp.js';
 import { PageHead } from './AdminLayout.jsx';
 import { SERVICES, TIME_SLOTS } from '../data/site.js';
-import { downloadCSV, parseCSV } from './csv.js';
+import { checkTableFile, downloadCSV, parseCSV } from './csv.js';
 import AppointmentDetails from './AppointmentDetails.jsx';
 import { InstantMeeting, TypeBadge, fmtDateTime } from './MeetingTools.jsx';
 import { useNotify } from './notify.jsx';
@@ -170,6 +170,8 @@ export default function Appointments() {
       toast('This file type cannot be read. In Excel choose File → Save As → "Excel Workbook (.xlsx)" or "CSV UTF-8", then import that file.');
       return;
     }
+    const bad = await checkTableFile(file);
+    if (bad) { toast(bad); return; }
     try {
       const rows = rowsFromTable(await tableFromFile(file));
       if (!rows.length) return;

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import rateLimit from 'express-rate-limit';
+import { joinLimiter } from '../middleware/rateLimits.js';
 import { asyncHandler, HttpError } from '../middleware/errors.js';
 import { requireAuth, requirePermission, COOKIE_NAME } from '../middleware/auth.js';
 import { env } from '../config/env.js';
@@ -22,8 +22,6 @@ const MAX_PEOPLE = 4;
 const LIVE_MS = 15000; // a person counts as "in the room" if they polled in the last 15 s
 const ROOM_RX = /^[\w-]{10,40}$/;
 
-const joinLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false,
-  message: { error: 'Too many attempts. Please wait a few minutes and try again.' } });
 
 /** Staff member signed in on this browser? (Optional: patients have no account.) */
 async function staffFrom(req) {

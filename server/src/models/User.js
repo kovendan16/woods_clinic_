@@ -22,7 +22,10 @@ const userSchema = new mongoose.Schema(
     // Admin two-step login code (stored hashed, short-lived)
     loginCodeHash: { type: String, select: false },
     loginCodeExpires: { type: Date, select: false },
-    loginCodeAttempts: { type: Number, default: 0, select: false }
+    loginCodeAttempts: { type: Number, default: 0, select: false },
+    // Brute-force protection: wrong passwords in a row, and until when the account is locked.
+    failedLogins: { type: Number, default: 0, select: false },
+    lockedUntil: { type: Date, select: false }
   },
   { timestamps: true }
 );

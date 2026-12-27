@@ -91,6 +91,11 @@ export default function AppointmentDetails({ a, user, form, onChanged }) {
     if (!file) return;
     if (!/\.(pdf|csv)$/i.test(file.name)) { toast('Please choose a PDF or CSV file.'); return; }
     if (file.size > MAX_MB * 1024 * 1024) { toast(`${file.name} is ${size(file.size)}. The limit is ${MAX_MB} MB.`); return; }
+    // Quick look inside the file (the server checks it fully): a renamed file is refused at once.
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    const pdf = String.fromCharCode(...head.subarray(0, 5)) === '%PDF-';
+    if (/\.pdf$/i.test(file.name) && !pdf) { toast('That file is not a real PDF. Please upload the original PDF report.'); return; }
+    if (/\.csv$/i.test(file.name) && (pdf || (head[0] === 0x50 && head[1] === 0x4b) || head.includes(0))) { toast('That file is not a plain-text CSV. In Excel choose File → Save As → "CSV UTF-8".'); return; }
     const form = new FormData();
     form.append('file', file);
     setUploading(true);

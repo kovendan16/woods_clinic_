@@ -1,20 +1,17 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import rateLimit from 'express-rate-limit';
+import { loginKeyLimiter, loginLimiter } from '../middleware/rateLimits.js';
 import { User } from '../models/User.js';
-import { asyncHandler } from '../middleware/errors.js';
+import { asyncHandler, HttpError } from '../middleware/errors.js';
 import { clearSession, issueSession, requireAuth } from '../middleware/auth.js';
 import { sendMail } from '../utils/mailer.js';
 import { issueChallenge, unseal } from '../services/sealed.js';
 
 const router = Router();
 
-const keyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false,
-  message: { error: 'Too many requests. Please wait a few minutes.' } });
-
 /** Public key + one-time nonce for encrypting a password in the browser. */
-router.get('/login-key', keyLimiter, asyncHandler(async (req, res) => {
+router.get('/login-key', loginKeyLimiter, asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(await issueChallenge());
 }));
@@ -22,8 +19,6 @@ router.get('/login-key', keyLimiter, asyncHandler(async (req, res) => {
 // Passwords arrive encrypted ({ sealed }); plain ones are refused in production.
 router.use(unseal((b) => Boolean(b.password || b.currentPassword || b.newPassword)));
 
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,
-  message: { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' } });
 
 const CODE_MINUTES = 10;
 const MAX_CODE_ATTEMPTS = 5;
@@ -31,14 +26,45 @@ const MAX_CODE_ATTEMPTS = 5;
 const clean = (v) => String(v || '').trim();
 
 async function findWithPassword(email) {
-  return User.findOne({ email: clean(email).toLowerCase() }).select('+passwordHash +loginCodeHash +loginCodeExpires +loginCodeAttempts');
+  return User.findOne({ email: clean(email).toLowerCase() }).select('+passwordHash +loginCodeHash +loginCodeExpires +loginCodeAttempts +failedLogins +lockedUntil');
+}
+
+// Brute force: after 5 wrong passwords in a row the account is locked for 15 minutes,
+// whichever device or IP address the attempts come from (the IP limit alone would not stop that).
+const MAX_FAILED = 5;
+const LOCK_MINUTES = 15;
+let dummyHash = null; // checked for unknown emails, so a wrong email takes as long as a wrong password
+
+async function passwordOk(user, password) {
+  const plain = String(password || '');
+  if (!user) {
+    dummyHash = dummyHash || bcrypt.hash(crypto.randomUUID(), 12);
+    await bcrypt.compare(plain, await dummyHash);
+    return false;
+  }
+  if (user.lockedUntil && user.lockedUntil > new Date()) {
+    const mins = Math.ceil((user.lockedUntil - Date.now()) / 60000);
+    throw new HttpError(429, `Too many wrong passwords. For safety this account is locked for ${mins} more minute${mins === 1 ? '' : 's'}. Please try again later.`);
+  }
+  if (await user.checkPassword(plain)) {
+    user.failedLogins = 0;
+    user.lockedUntil = undefined;
+    return true;
+  }
+  user.failedLogins = (user.failedLogins || 0) + 1;
+  if (user.failedLogins >= MAX_FAILED) {
+    user.failedLogins = 0;
+    user.lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60 * 1000);
+  }
+  await user.save();
+  return false;
 }
 
 /** Staff login: doctors, reception, editors. Admins use /admin/login. */
 router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
   const user = await findWithPassword(email);
-  const ok = user && (await user.checkPassword(String(password || '')));
+  const ok = await passwordOk(user, password);
   if (!ok || !user.active) return res.status(401).json({ error: 'Email or password is not correct.' });
   if (user.role === 'admin') return res.status(403).json({ error: 'Admins sign in on the admin login page.', adminLogin: true });
   user.lastLoginAt = new Date();
@@ -51,7 +77,7 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
 router.post('/admin/login', loginLimiter, asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
   const user = await findWithPassword(email);
-  const ok = user && (await user.checkPassword(String(password || '')));
+  const ok = await passwordOk(user, password);
   if (!ok || !user.active || user.role !== 'admin') {
     return res.status(401).json({ error: 'Email or password is not correct.' });
   }

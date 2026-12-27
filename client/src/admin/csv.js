@@ -54,3 +54,21 @@ function detectSeparator(src) {
   const first = src.split(/\r?\n/, 1)[0] || '';
   return (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
 }
+
+const MAX_IMPORT_MB = 5;
+/**
+ * Quick check of a file chosen for import, before reading it: size, and that the contents match the
+ * name (a real .xlsx is a zip starting "PK"; a CSV is plain text). The server checks again.
+ * Returns an error message, or '' when the file looks fine.
+ */
+export async function checkTableFile(file) {
+  if (!file.size) return 'The file is empty.';
+  if (file.size > MAX_IMPORT_MB * 1024 * 1024) return `The file is larger than ${MAX_IMPORT_MB} MB. Split it into smaller files.`;
+  const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+  const isZip = head[0] === 0x50 && head[1] === 0x4b;
+  if (/\.xlsx$/i.test(file.name)) return isZip ? '' : 'This is not a real Excel (.xlsx) file. Open it in Excel and save it again as "Excel Workbook (.xlsx)".';
+  if (isZip || head.some((b) => b === 0 || (b < 0x20 && b !== 9 && b !== 10 && b !== 13))) {
+    return 'This is not a plain-text CSV. In Excel choose File → Save As → "CSV UTF-8", then import that file.';
+  }
+  return '';
+}

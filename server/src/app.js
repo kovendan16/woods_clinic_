@@ -21,6 +21,8 @@ import notificationRoutes from './routes/notifications.js';
 import meetRoutes from './routes/meet.js';
 import seoRoutes from './routes/seo.js';
 import { renderShell } from './services/htmlShell.js';
+import { blockInjection, securityHeaders } from './middleware/security.js';
+import { apiLimiter, meetTrafficLimiter } from './middleware/rateLimits.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -35,9 +37,11 @@ app.use(
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
   })
 );
+app.use(securityHeaders);
 app.use(cors({ origin: env.clientOrigin, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+app.use('/api', apiLimiter, meetTrafficLimiter, blockInjection);
 if (!env.isProd) app.use(morgan('dev'));
 
 // Simple CSRF guard: state-changing API calls must be JSON or multipart from our own pages.

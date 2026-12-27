@@ -4,7 +4,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import mongoose from 'mongoose';
 import multer from 'multer';
-import rateLimit from 'express-rate-limit';
+import { bookingLimiter, importLimiter, uploadLimiter } from '../middleware/rateLimits.js';
+import { stripTags } from '../middleware/security.js';
+import { checkCsv, checkPdf } from '../services/fileCheck.js';
 import { env } from '../config/env.js';
 import { Appointment, APPOINTMENT_STATUSES, TIME_SLOTS } from '../models/Appointment.js';
 import { asyncHandler, HttpError } from '../middleware/errors.js';
@@ -16,10 +18,9 @@ import { syncMeeting } from '../services/meetings.js';
 
 const router = Router();
 
-const bookingLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
-  message: { error: 'Too many requests. Please call or WhatsApp the clinic instead.' } });
 
-const str = (v, max = 200) => String(v ?? '').trim().slice(0, max);
+// Plain text from a form: HTML tags and control characters removed, trimmed, length-limited.
+const str = (v, max = 200) => (v !== null && typeof v === 'object' ? '' : stripTags(v)).trim().slice(0, max);
 
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ACTIVE = ['Pending', 'Confirmed'];
@@ -206,7 +207,7 @@ const FIELDS = ['name', 'phone', 'email', 'age', 'gender', 'consultationType', '
  * A row with the id of an existing appointment updates it; any other row is a new booking.
  * New rows identical to an existing booking (name, phone, date, time) are skipped.
  */
-router.post('/import', asyncHandler(async (req, res) => {
+router.post('/import', importLimiter, asyncHandler(async (req, res) => {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   if (!rows || rows.length === 0) throw new HttpError(400, 'The file has no rows to import.');
   if (rows.length > 2000) throw new HttpError(400, 'Import at most 2000 rows at a time.');
@@ -219,6 +220,8 @@ router.post('/import', asyncHandler(async (req, res) => {
   for (const [i, raw] of rows.entries()) {
     const line = Number(raw?.line) || i + 2;
     try {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'This row could not be read.');
+      if (Object.values(raw).some((v) => v !== null && typeof v === 'object')) throw new HttpError(400, 'This row has a value that is not plain text.');
       const row = { ...raw };
       if (/^\d(\.\d+)?e\+\d+$/i.test(String(row.phone || '').trim())) {
         throw new HttpError(400, `Excel changed the phone number to "${row.phone}" and lost digits. In Excel, format the phone column as Text (or type it as +91 98765 43210), then save again.`);
@@ -483,21 +486,20 @@ const removeApptFiles = (apptId) => removeStoredFiles({ 'metadata.appointment': 
 const fileUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_MB * 1024 * 1024, files: 1 },
-  fileFilter: (req, file, cb) => (/\.(pdf|csv)$/i.test(file.originalname) ? cb(null, true) : cb(new HttpError(400, 'Please upload a PDF or CSV file.')))
+  fileFilter: (req, file, cb) => (/^[^.]+(\.[^.]+)*\.(pdf|csv)$/i.test(file.originalname) && !/\.(exe|bat|cmd|com|scr|js|vbs|ps1|sh|php|html?|svg)\./i.test(file.originalname) ? cb(null, true) : cb(new HttpError(400, 'Please upload a PDF or CSV file.')))
 });
 const receiveFile = (req, res, next) => fileUpload.single('file')(req, res, (err) => {
   if (err?.code === 'LIMIT_FILE_SIZE') err.limitText = `The file is larger than ${MAX_FILE_MB} MB.`;
   next(err);
 });
 
-router.post('/:id/files', receiveFile, asyncHandler(async (req, res) => {
+router.post('/:id/files', uploadLimiter, receiveFile, asyncHandler(async (req, res) => {
   const appt = await findAppt(req.params.id);
   if (!req.file) throw new HttpError(400, 'Please choose a file.');
   if (appt.files.length >= MAX_FILES) throw new HttpError(400, `An appointment can hold at most ${MAX_FILES} files.`);
   const type = req.file.originalname.toLowerCase().endsWith('.pdf') ? 'pdf' : 'csv';
-  const head = req.file.buffer.subarray(0, 4096);
-  if (type === 'pdf' && head.subarray(0, 5).toString('latin1') !== '%PDF-') throw new HttpError(400, 'That file is not a valid PDF.');
-  if (type === 'csv' && head.includes(0)) throw new HttpError(400, 'That file is not a valid CSV (text) file.');
+  // Check what is really inside, not just the name (renamed programs, PDFs with scripts, CSV formulas).
+  if (type === 'pdf') checkPdf(req.file.buffer); else checkCsv(req.file.buffer);
 
   // Browsers send UTF-8 names that multer reads as latin1.
   const name = Buffer.from(req.file.originalname, 'latin1').toString('utf8').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(-150);

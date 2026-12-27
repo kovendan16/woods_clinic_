@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from './auth.jsx';
 import { Switch, useToast, useBulkSelect, SelectBox, BulkBar } from './ui.jsx';
 import { PageHead } from './AdminLayout.jsx';
-import { downloadCSV, parseCSV } from './csv.js';
+import { checkTableFile, downloadCSV, parseCSV } from './csv.js';
 
 const ROLES = [['receptionist', 'Receptionist'], ['doctor', 'Doctor'], ['editor', 'Content editor'], ['admin', 'Admin']];
 const PERMS = [['appointments', 'Appointments'], ['blog', 'Blog posts'], ['categories', 'Blog categories'], ['staff', 'Staff & users'], ['settings', 'SEO & settings']];
@@ -129,6 +129,8 @@ export default function Staff() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    const bad = await checkTableFile(file);
+    if (bad) { toast(bad); return; }
     try {
       const rows = rowsFromCSV(await file.text());
       if (!window.confirm(`Import ${rows.length} row${rows.length === 1 ? '' : 's'} from ${file.name}?\nStaff with a matching email are updated; new emails become new accounts.`)) return;

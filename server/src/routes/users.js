@@ -3,6 +3,7 @@ import { User, ROLES, PERMISSIONS } from '../models/User.js';
 import { asyncHandler, HttpError } from '../middleware/errors.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { unseal } from '../services/sealed.js';
+import { importLimiter } from '../middleware/rateLimits.js';
 
 const router = Router();
 router.use(requireAuth, requirePermission('staff'));
@@ -36,7 +37,7 @@ router.post('/', asyncHandler(async (req, res) => {
  * Rows are matched by email: existing accounts are updated, new ones created.
  * Fields left out of a row (or a blank password) leave the account unchanged.
  */
-router.post('/import', asyncHandler(async (req, res) => {
+router.post('/import', importLimiter, asyncHandler(async (req, res) => {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   if (!rows || rows.length === 0) throw new HttpError(400, 'The file has no rows to import.');
   if (rows.length > 500) throw new HttpError(400, 'Import at most 500 rows at a time.');
