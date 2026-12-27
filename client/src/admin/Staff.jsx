@@ -128,6 +128,8 @@ export default function Staff() {
   const [resetFor, setResetFor] = useState(null);
   const [newPass, setNewPass] = useState('');
   const [requests, setRequests] = useState([]);
+  const [pick, setPick] = useState({}); // request id -> account chosen by the admin
+  const resetReq = useRef(null); // request being answered, closed once the password is set
   const [shared, setShared] = useState(null); // { name, email, password } just set, to pass on
   const [params, setParams] = useSearchParams();
   const [importing, setImporting] = useState(false);
@@ -141,6 +143,13 @@ export default function Staff() {
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opened from a "forgot their password" notification: open the new-password form for that person.
+  useEffect(() => {
+    if (!params.get('request')) return;
+    params.delete('request');
+    setParams(params, { replace: true });
+    setTimeout(() => document.querySelector('.reset-requests')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const resetParam = params.get('reset');
   useEffect(() => {
     if (!resetParam || !items.length) return;
@@ -150,7 +159,8 @@ export default function Staff() {
     setParams(params, { replace: true });
   }, [resetParam, items]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function openReset(u) {
+  function openReset(u, reqId = null) {
+    resetReq.current = reqId;
     setResetFor(u);
     setNewPass(makePassword());
     setShared(null);
@@ -162,6 +172,8 @@ export default function Staff() {
     const u = resetFor;
     try {
       await api(`/users/${u.id}`, { method: 'PATCH', body: { password: newPass }, seal: ['password'] });
+      if (resetReq.current) await api(`/users/reset-requests/${resetReq.current}/dismiss`, { method: 'POST', body: { done: true } }).catch(() => {});
+      resetReq.current = null;
       toast(`New password set for ${u.name}`);
       setShared({ name: u.name, email: u.email, password: newPass });
       setResetFor(null);
@@ -276,23 +288,32 @@ export default function Staff() {
         <div className="panel pad stack reset-requests" style={{ gap: 12 }} role="region" aria-label="Password reset requests">
           <div className="row" style={{ gap: 10 }}><Icon name="shield" size={18} /><strong>Forgot password requests ({requests.length})</strong></div>
           {requests.map((r) => {
-            const u = items.find((x) => x.id === r.userId);
+            const u = items.find((x) => x.id === (r.userId || pick[r.id]));
             const locked = r.role === 'admin' && me.role !== 'admin';
             return (
               <div key={r.id} className="reset-req">
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{r.name} <span className="small muted" style={{ fontWeight: 400 }}>· {r.email}</span></div>
-                  <div className="small muted">Asked {ago(r.at)} from {r.device}{r.ip ? `, IP ${r.ip}` : ''}</div>
-                  {r.note && <div className="small" style={{ marginTop: 4 }}>\u201c{r.note}\u201d</div>}
+                  {r.userId
+                    ? <div style={{ fontWeight: 600 }}>{r.name} <span className="small muted" style={{ fontWeight: 400 }}>· {r.email}</span></div>
+                    : <div style={{ fontWeight: 600 }}>Message from the staff login page</div>}
+                  {r.note && <div style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>"{r.note}"</div>}
+                  <div className="small muted" style={{ marginTop: 4 }}>Sent {ago(r.at)} from {r.device}{r.ip ? `, IP ${r.ip}` : ''}</div>
                 </div>
                 <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                  {u && !locked ? <button className="mini primary" onClick={() => openReset(u)}>Set new password</button> : <span className="small muted">Only the admin can reset this account</span>}
-                  <button className="mini text" onClick={() => dismiss(r)} title="Remove this request without changing the password">Dismiss</button>
+                  {!r.userId && (
+                    <select className="input" aria-label="Which staff account is this?" style={{ minHeight: 34, fontSize: 13, maxWidth: 240 }} value={pick[r.id] || ''} onChange={(e) => setPick({ ...pick, [r.id]: e.target.value })}>
+                      <option value="">Which account is this?</option>
+                      {items.filter((x) => !(x.role === 'admin' && me.role !== 'admin')).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.email})</option>)}
+                    </select>
+                  )}
+                  {u && !locked ? <button className="mini primary" onClick={() => openReset(u, r.id)}>Set new password</button>
+                    : r.userId ? <span className="small muted">Only the admin can reset this account</span> : null}
+                  <button className="mini text" onClick={() => dismiss(r)} title="Remove this request without changing a password">Dismiss</button>
                 </div>
               </div>
             );
           })}
-          <p className="small muted" style={{ margin: 0 }}>Not expecting a request? Check with the person first: anyone who knows their email can send one. The password does not change until you set a new one.</p>
+          <p className="small muted" style={{ margin: 0 }}>Anyone can send a message from the login page, so check with the person (for example by phone) before you share a new password. Nothing changes until you set one.</p>
         </div>
       )}
 

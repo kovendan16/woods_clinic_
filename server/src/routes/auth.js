@@ -81,30 +81,25 @@ function ipOf(req) {
 }
 
 /**
- * Staff "Forgot password?": tells the admin dashboard (bell, push and the Staff page), where the admin
- * sets a new password. The answer is the same whether or not the email has an account, so the form
- * cannot be used to find out who works at the clinic.
+ * Staff "Forgot password?": a short message (name, how to reach them) goes to the admin dashboard
+ * (bell, push and the Staff page), where the admin picks the account and sets a new password.
+ * If the email typed on the sign-in form matches an account, the request is linked to it.
+ * The answer is always the same, so the form cannot be used to find out who works at the clinic.
  */
 router.post('/forgot-password', forgotLimiter, asyncHandler(async (req, res) => {
-  const email = clean(typeof req.body?.email === 'string' ? req.body.email : '').toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new HttpError(400, 'Please enter the email you use to sign in.');
-  const note = stripTags(typeof req.body?.note === 'string' ? req.body.note : '').trim().slice(0, 300);
-  const user = await User.findOne({ email, active: true });
-  if (user) {
-    const recent = await PasswordReset.findOne({ user: user._id, status: 'pending', createdAt: { $gt: new Date(Date.now() - 30 * 60 * 1000) } });
-    if (recent) {
-      if (note) { recent.note = note; await recent.save(); }
-    } else {
-      await PasswordReset.updateMany({ user: user._id, status: 'pending' }, { status: 'dismissed', handledBy: 'Replaced by a newer request', handledAt: new Date() });
-      const device = deviceName(req.get('user-agent'));
-      await PasswordReset.create({ user: user._id, note: note || undefined, ip: ipOf(req), device });
-      await notify({
-        type: 'password', perm: 'staff', actor: user.name, link: `/admin/staff?reset=${user._id}`,
-        title: `${user.name} forgot their password`,
-        body: note ? `${user.email}: "${note}"` : `${user.email} asked for a new password (${device})`
-      });
-    }
-  }
+  const note = stripTags(typeof req.body?.note === 'string' ? req.body.note : '').trim().slice(0, 500);
+  if (note.length < 3) throw new HttpError(400, 'Please write your name and a short message for the admin.');
+  const email = clean(typeof req.body?.email === 'string' ? req.body.email : '').toLowerCase().slice(0, 200);
+  const user = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? await User.findOne({ email, active: true }) : null;
+  const device = deviceName(req.get('user-agent'));
+  if (user) await PasswordReset.updateMany({ user: user._id, status: 'pending' }, { status: 'dismissed', handledBy: 'Replaced by a newer request', handledAt: new Date() });
+  const r = await PasswordReset.create({ user: user?._id, note, ip: ipOf(req), device });
+  await notify({
+    type: 'password', perm: 'staff', actor: user?.name || 'Staff login page',
+    link: user ? `/admin/staff?reset=${user._id}` : `/admin/staff?request=${r._id}`,
+    title: user ? `${user.name} forgot their password` : 'Forgot password request from the staff login',
+    body: `"${note}"`
+  });
   res.json({ ok: true });
 }));
 

@@ -25,8 +25,8 @@ router.get('/reset-requests', asyncHandler(async (req, res) => {
   const list = await PasswordReset.find({ status: 'pending' }).sort({ createdAt: -1 }).limit(100)
     .populate('user', 'name email role active').lean();
   res.json({
-    items: list.filter((r) => r.user).map((r) => ({
-      id: String(r._id), userId: String(r.user._id), name: r.user.name, email: r.user.email, role: r.user.role,
+    items: list.map((r) => ({
+      id: String(r._id), userId: r.user ? String(r.user._id) : '', name: r.user?.name || '', email: r.user?.email || '', role: r.user?.role || '',
       note: r.note || '', device: r.device, ip: r.ip, at: r.createdAt
     }))
   });
@@ -34,7 +34,7 @@ router.get('/reset-requests', asyncHandler(async (req, res) => {
 
 router.post('/reset-requests/:id/dismiss', asyncHandler(async (req, res) => {
   if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw new HttpError(404, 'Request not found.');
-  await PasswordReset.updateOne({ _id: req.params.id, status: 'pending' }, { status: 'dismissed', handledBy: req.user.name, handledAt: new Date() });
+  await PasswordReset.updateOne({ _id: req.params.id, status: 'pending' }, { status: req.body?.done === true ? 'done' : 'dismissed', handledBy: req.user.name, handledAt: new Date() });
   res.json({ ok: true });
 }));
 
