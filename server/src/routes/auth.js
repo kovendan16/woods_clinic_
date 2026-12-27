@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { forgotLimiter, loginKeyLimiter, loginLimiter } from '../middleware/rateLimits.js';
+import { forgotLimiter, loginKeyLimiter, loginLimiter, passwordLimiter, statusLimiter } from '../middleware/rateLimits.js';
 import { User } from '../models/User.js';
 import { asyncHandler, HttpError } from '../middleware/errors.js';
 import { clearSession, issueSession, requireAuth } from '../middleware/auth.js';
@@ -203,7 +203,7 @@ async function findRequest(id) {
 }
 
 /** Step 2 (the browser that typed the password): asks every few seconds whether the email was approved. */
-router.post('/admin/login/status', asyncHandler(async (req, res) => {
+router.post('/admin/login/status', statusLimiter, asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const { request, key } = req.body || {};
   const r = await findRequest(request);
@@ -251,7 +251,7 @@ router.post('/logout', (req, res) => {
 
 router.get('/me', requireAuth, (req, res) => res.json({ user: req.user.toPublic() }));
 
-router.post('/change-password', requireAuth, asyncHandler(async (req, res) => {
+router.post('/change-password', requireAuth, passwordLimiter, asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
   const user = await User.findById(req.user._id).select('+passwordHash');
   if (!(await user.checkPassword(String(currentPassword || '')))) {

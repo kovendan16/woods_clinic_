@@ -80,10 +80,24 @@ export const meetTrafficLimiter = limiter({
   message: 'Too many requests from this connection. Please rejoin the call in a few minutes.'
 });
 
+/**
+ * Every request that changes something (save, delete, send) from one IP address, counted in MongoDB so
+ * it holds on Vercel too. Plenty for a busy day at reception; stops scripts hammering the API.
+ * Video-call traffic and the admin sign-in check have their own limits.
+ */
+const READ = new Set(['GET', 'HEAD', 'OPTIONS']);
+export const writeLimiter = limiter({
+  name: 'write', limit: 300,
+  skip: (req) => READ.has(req.method) || isMeetTraffic(req) || req.path === '/auth/admin/login/status',
+  message: 'Too many changes in a short time. Please wait a few minutes and try again.'
+});
+
 export const loginLimiter = limiter({ name: 'login', limit: 20, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
 export const loginKeyLimiter = limiter({ name: 'loginkey', limit: 120, message: 'Too many requests. Please wait a few minutes.' });
 export const bookingLimiter = limiter({ name: 'booking', minutes: 60, limit: 10, message: 'Too many requests. Please call or WhatsApp the clinic instead.' });
 export const joinLimiter = limiter({ name: 'join', limit: 60, message: 'Too many attempts. Please wait a few minutes and try again.' });
 export const uploadLimiter = limiter({ name: 'upload', limit: 40, message: 'Too many uploads. Please wait a few minutes and try again.' });
 export const importLimiter = limiter({ name: 'import', minutes: 60, limit: 20, message: 'Too many imports. Please wait a while and try again.' });
+export const statusLimiter = limiter({ name: 'status', limit: 600, message: 'Too many requests. Please sign in again in a few minutes.' });
+export const passwordLimiter = limiter({ name: 'password', limit: 10, message: 'Too many password attempts. Please wait 15 minutes and try again.' });
 export const forgotLimiter = limiter({ name: 'forgot', minutes: 60, limit: 5, message: 'Too many requests. Please wait an hour, or call the clinic admin.' });
