@@ -231,6 +231,16 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
 .prose blockquote p { margin: 0; }
 .prose iframe { width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 18px; margin-top: 24px; }
 
+/* ---------- Legal pages ---------- */
+.legal { font-size: 17px; }
+.legal h2 { font-size: 24px; scroll-margin-top: 100px; }
+.legal ul { padding-left: 22px; }
+.legal li + li { margin-top: 6px; }
+.legal a { color: var(--forest); text-decoration: underline; }
+.legal-toc { margin-top: 24px; padding: 20px 24px; background: var(--soft); border-color: var(--soft); font-size: 16px; }
+.legal-toc ol { margin: 8px 0 0; padding-left: 20px; columns: 2; column-gap: 28px; }
+@media (max-width: 560px) { .legal { font-size: 16px; } .legal-toc ol { columns: 1; } }
+
 /* ---------- Admin ---------- */
 .admin { min-height: 100vh; display: flex; background: #F4F3EC; }
 .admin-side { width: 250px; flex: none; background: #1F4F1F; color: #fff; padding: 20px 14px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 0; height: 100vh; }

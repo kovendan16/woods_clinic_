@@ -154,7 +154,7 @@ export function Footer() {
           <span className="row" style={{ gap: 18 }}>
             <a href={CLINIC.reviews} target="_blank" rel="noreferrer">Google reviews</a>
             <Link to="/staff/login">Staff login</Link>
-            <a href="#">Privacy Policy</a>
+            <Link to="/privacy-policy">Privacy Policy</Link>
             <a href="#">Terms and Conditions</a>
           </span>
         </div>

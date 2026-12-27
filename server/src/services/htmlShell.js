@@ -29,6 +29,7 @@ const PAGE_META = {
   '/services/seed-therapy': ['Seed Therapy', 'Needle-free seed therapy on points of the hands and feet at Woods Clinic, Chennai.'],
   '/services/yoga-therapy': ['Yoga Therapy', 'Guided yoga and breathing, adapted to your needs, at Woods Clinic, Chennai.'],
   '/contact': ['Contact & Book an Appointment', 'Call, WhatsApp or visit Woods Clinic in Mandavelipakkam, Chennai, or request an appointment online.'],
+  '/privacy-policy': ['Privacy Policy', 'How Woods Clinic collects, uses and protects your personal and health information.'],
   '/blog': ['Health & Wellness Blog', 'Articles on flower medicine, homeopathy, physiotherapy and everyday wellbeing from Woods Clinic.']
 };
 

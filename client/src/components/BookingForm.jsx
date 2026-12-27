@@ -156,7 +156,7 @@ export default function BookingForm({ defaultService, config, preview = false })
             <input type="text" name="website" tabIndex={-1} autoComplete="off" value={f.website} onChange={set('website')} style={{ position: 'absolute', left: -9999 }} aria-hidden="true" />
             <label className="row" style={{ gap: 10, alignItems: 'flex-start', flexWrap: 'nowrap', fontSize: 14, color: 'var(--muted)' }}>
               <input type="checkbox" checked={f.consent} onChange={set('consent')} style={{ ...tick, marginTop: 2 }} />
-              I agree that Woods Clinic may contact me about this appointment, as described in the Privacy Policy. *
+              I agree that Woods Clinic may contact me about this appointment, as described in the <a href="/privacy-policy" target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>Privacy Policy</a>. *
             </label>
             {error && <div className="error-box" role="alert">{error}</div>}
             <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
