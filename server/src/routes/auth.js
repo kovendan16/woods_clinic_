@@ -6,6 +6,8 @@ import { User } from '../models/User.js';
 import { asyncHandler, HttpError } from '../middleware/errors.js';
 import { clearSession, issueSession, requireAuth } from '../middleware/auth.js';
 import { sendMail } from '../utils/mailer.js';
+import { LoginRequest } from '../models/LoginRequest.js';
+import { env } from '../config/env.js';
 import { issueChallenge, unseal } from '../services/sealed.js';
 
 const router = Router();
@@ -20,13 +22,10 @@ router.get('/login-key', loginKeyLimiter, asyncHandler(async (req, res) => {
 router.use(unseal((b) => Boolean(b.password || b.currentPassword || b.newPassword)));
 
 
-const CODE_MINUTES = 10;
-const MAX_CODE_ATTEMPTS = 5;
-
 const clean = (v) => String(v || '').trim();
 
 async function findWithPassword(email) {
-  return User.findOne({ email: clean(email).toLowerCase() }).select('+passwordHash +loginCodeHash +loginCodeExpires +loginCodeAttempts +failedLogins +lockedUntil');
+  return User.findOne({ email: clean(email).toLowerCase() }).select('+passwordHash +failedLogins +lockedUntil');
 }
 
 // Brute force: after 5 wrong passwords in a row the account is locked for 15 minutes,
@@ -73,53 +72,128 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   res.json({ user: user.toPublic() });
 }));
 
-/** Admin login, step 1: check password, then send a 6-digit code. */
+// ---- Admin sign-in: password, then approval by email (instead of a 6-digit code)
+const APPROVE_MINUTES = 10;
+const sha = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
+const sameHash = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const maskEmail = (e) => e.replace(/^(.).*(@.*)$/, '$1•••$2');
+
+/** "Chrome on Windows" from the browser's user agent. */
+function deviceName(ua = '') {
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+    : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'A browser';
+  const os = /iPhone|iPad/.test(ua) ? (/iPad/.test(ua) ? 'iPad' : 'iPhone') : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows'
+    : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'an unknown device';
+  return `${browser} on ${os}`;
+}
+
+/**
+ * Address used in the approval email. Never taken from the request's Host header (anyone can fake it
+ * to send the admin a link to another site). If SITE_URL was left at localhost on Vercel, Vercel's own
+ * production address is used.
+ */
+function siteForLinks() {
+  if (env.isProd && /localhost|127\.0\.0\.1/.test(env.siteUrl) && process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  return env.siteUrl;
+}
+
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const fmtTime = (d) => d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+
+/** Step 1: check the password, then email the admin an approval link. The browser waits with its key. */
 router.post('/admin/login', loginLimiter, asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
   const user = await findWithPassword(email);
   const ok = await passwordOk(user, password);
   if (!ok || !user.active || user.role !== 'admin') {
+    if (ok && user.role !== 'admin') await user.save();
     return res.status(401).json({ error: 'Email or password is not correct.' });
   }
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-  user.loginCodeHash = await bcrypt.hash(code, 10);
-  user.loginCodeExpires = new Date(Date.now() + CODE_MINUTES * 60 * 1000);
-  user.loginCodeAttempts = 0;
-  await user.save();
+  await user.save(); // clears the wrong-password count
+
+  // Only one waiting sign-in at a time: a new one cancels the old links.
+  await LoginRequest.deleteMany({ user: user._id, status: 'pending' });
+  const token = crypto.randomBytes(32).toString('base64url');
+  const key = crypto.randomBytes(32).toString('base64url');
+  const device = deviceName(req.get('user-agent'));
+  const ip = String(req.ip || '').replace(/^::ffff:/, '').slice(0, 80);
+  const reqDoc = await LoginRequest.create({
+    user: user._id, tokenHash: sha(token), keyHash: sha(key), ip, device,
+    expiresAt: new Date(Date.now() + APPROVE_MINUTES * 60 * 1000)
+  });
+
+  const link = `${siteForLinks()}/admin/approve?r=${reqDoc._id}&t=${token}`;
+  const when = fmtTime(new Date());
   await sendMail({
     to: user.email,
-    subject: 'Your Woods Clinic admin sign-in code',
-    text: `Your sign-in code is ${code}. It expires in ${CODE_MINUTES} minutes.\nIf you did not try to sign in, change your password.`
+    subject: 'Approve your Woods Clinic admin sign-in',
+    text: `Someone just entered your admin password.\n\nWhen: ${when}\nDevice: ${device}\nIP address: ${ip}\n\nWas this you? Open this link to approve or deny the sign-in (it expires in ${APPROVE_MINUTES} minutes):\n${link}\n\nIf this was not you, choose Deny and change your password straight away.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1F3A1F">
+  <h2 style="margin:0 0 12px">Approve admin sign-in?</h2>
+  <p>Someone just entered your Woods Clinic admin password.</p>
+  <table style="border-collapse:collapse;margin:12px 0;font-size:14px">
+    <tr><td style="padding:4px 16px 4px 0;color:#666">When</td><td><b>${esc(when)}</b></td></tr>
+    <tr><td style="padding:4px 16px 4px 0;color:#666">Device</td><td><b>${esc(device)}</b></td></tr>
+    <tr><td style="padding:4px 16px 4px 0;color:#666">IP address</td><td><b>${esc(ip)}</b></td></tr>
+  </table>
+  <p style="margin:20px 0">
+    <a href="${esc(link)}&d=approve" style="background:#2E6B2E;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold;display:inline-block;margin:0 8px 8px 0">Yes, it's me: Approve</a>
+    <a href="${esc(link)}&d=deny" style="background:#fff;color:#B3261E;border:2px solid #B3261E;padding:10px 20px;border-radius:999px;text-decoration:none;font-weight:bold;display:inline-block">No, deny</a>
+  </p>
+  <p style="font-size:13px;color:#666">The link expires in ${APPROVE_MINUTES} minutes and works once. If this was not you, choose <b>Deny</b> and change your password straight away.</p>
+</div>`
   });
-  res.json({ codeSent: true, email: user.email.replace(/^(.).*(@.*)$/, '$1•••$2') });
+  res.json({ pending: true, request: String(reqDoc._id), key, email: maskEmail(user.email), expiresIn: APPROVE_MINUTES * 60 });
 }));
 
-/** Admin login, step 2: check the code and start the session. */
-router.post('/admin/verify', loginLimiter, asyncHandler(async (req, res) => {
-  const { email, code } = req.body || {};
-  const user = await findWithPassword(email);
-  if (!user || user.role !== 'admin' || !user.active || !user.loginCodeHash || !user.loginCodeExpires) {
-    return res.status(401).json({ error: 'Please sign in again.' });
-  }
-  if (user.loginCodeExpires < new Date() || user.loginCodeAttempts >= MAX_CODE_ATTEMPTS) {
-    user.loginCodeHash = undefined;
-    user.loginCodeExpires = undefined;
-    await user.save();
-    return res.status(401).json({ error: 'The code has expired. Please sign in again.' });
-  }
-  const match = await bcrypt.compare(clean(code), user.loginCodeHash);
-  if (!match) {
-    user.loginCodeAttempts += 1;
-    await user.save();
-    return res.status(401).json({ error: 'The code is not correct.' });
-  }
-  user.loginCodeHash = undefined;
-  user.loginCodeExpires = undefined;
-  user.loginCodeAttempts = 0;
+async function findRequest(id) {
+  if (!/^[a-f0-9]{24}$/i.test(String(id || ''))) return null;
+  const r = await LoginRequest.findById(id);
+  return r && r.expiresAt > new Date() ? r : null;
+}
+
+/** Step 2 (the browser that typed the password): asks every few seconds whether the email was approved. */
+router.post('/admin/login/status', asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { request, key } = req.body || {};
+  const r = await findRequest(request);
+  if (!r || !sameHash(r.keyHash, sha(key))) return res.status(410).json({ error: 'The sign-in request has expired. Please sign in again.', expired: true });
+  if (r.status === 'denied') return res.status(403).json({ error: 'This sign-in was denied from the email. If that was not you, change your password.', denied: true });
+  if (r.status === 'used') return res.status(410).json({ error: 'This sign-in was already used. Please sign in again.', expired: true });
+  if (r.status !== 'approved') return res.json({ pending: true });
+
+  const user = await User.findById(r.user);
+  if (!user || !user.active || user.role !== 'admin') return res.status(403).json({ error: 'This account cannot sign in.' });
+  r.status = 'used';
+  await r.save();
   user.lastLoginAt = new Date();
   await user.save();
   issueSession(res, user);
   res.json({ user: user.toPublic() });
+}));
+
+/** Approval page (opened from the email, usually on the phone): what is being approved. */
+router.get('/admin/approve', loginLimiter, asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const r = await findRequest(req.query.r);
+  if (!r || !sameHash(r.tokenHash, sha(req.query.t))) return res.status(410).json({ error: 'This link has expired or was already used. Sign in again to get a new email.' });
+  const user = await User.findById(r.user).select('name email');
+  res.json({ status: r.status, device: r.device, ip: r.ip, at: r.createdAt, name: user?.name, email: user ? maskEmail(user.email) : '' });
+}));
+
+/** Approve or deny (a button press on the approval page, so email link scanners cannot approve by opening the link). */
+router.post('/admin/approve', loginLimiter, asyncHandler(async (req, res) => {
+  const { r: id, t, decision } = req.body || {};
+  if (!['approve', 'deny'].includes(decision)) throw new HttpError(400, 'Choose approve or deny.');
+  const r = await findRequest(id);
+  if (!r || !sameHash(r.tokenHash, sha(t))) return res.status(410).json({ error: 'This link has expired or was already used. Sign in again to get a new email.' });
+  if (r.status !== 'pending') return res.status(409).json({ error: r.status === 'denied' ? 'This sign-in was already denied.' : 'This sign-in was already approved.', status: r.status });
+  r.status = decision === 'approve' ? 'approved' : 'denied';
+  r.decidedAt = new Date();
+  await r.save();
+  res.json({ status: r.status });
 }));
 
 router.post('/logout', (req, res) => {

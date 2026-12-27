@@ -10,11 +10,11 @@ const transport = env.smtp.host
     })
   : null;
 
-export async function sendMail({ to, subject, text }) {
+export async function sendMail({ to, subject, text, html }) {
   if (!transport) {
     // Development fallback: print the message instead of sending it.
     console.log(`\n[mail:dev] To: ${to}\nSubject: ${subject}\n${text}\n`);
     return { dev: true };
   }
-  return transport.sendMail({ from: env.smtp.from, to, subject, text });
+  return transport.sendMail({ from: env.smtp.from, to, subject, text, html });
 }

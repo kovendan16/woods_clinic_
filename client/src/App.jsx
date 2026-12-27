@@ -12,7 +12,7 @@ import Blog from './pages/Blog.jsx';
 import BlogPost from './pages/BlogPost.jsx';
 import NotFound from './pages/NotFound.jsx';
 import { AuthProvider, RequireStaff } from './admin/auth.jsx';
-import { AdminLogin, StaffLogin } from './admin/Login.jsx';
+import { AdminApprove, AdminLogin, StaffLogin } from './admin/Login.jsx';
 import AdminLayout from './admin/AdminLayout.jsx';
 import Dashboard from './admin/Dashboard.jsx';
 import Appointments from './admin/Appointments.jsx';
@@ -54,6 +54,7 @@ export default function App() {
         <Route element={<AuthProvider><Outlet /></AuthProvider>}>
         <Route path="staff/login" element={<StaffLogin />} />
         <Route path="admin/login" element={<AdminLogin />} />
+        <Route path="admin/approve" element={<AdminApprove />} />
         <Route path="admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
           <Route index element={<Dashboard />} />
           <Route path="appointments" element={<RequireStaff perm="appointments"><Appointments /></RequireStaff>} />

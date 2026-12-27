@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from './auth.jsx';
@@ -71,20 +71,21 @@ export function AdminLogin() {
   useTitle('Admin login');
   const { setUser } = useAuth();
   const nav = useNavigate();
-  const [step, setStep] = useState(1);
-  const [f, setF] = useState({ email: '', password: '', code: '' });
-  const [sentTo, setSentTo] = useState('');
+  const [f, setF] = useState({ email: '', password: '' });
+  const [wait, setWait] = useState(null); // { request, key, email, until } while waiting for the email approval
+  const [left, setLeft] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const done = useRef(false);
 
-  async function sendCode(e) {
+  async function start(e) {
     e?.preventDefault();
     setError('');
     setBusy(true);
     try {
       const d = await api('/auth/admin/login', { method: 'POST', body: { email: f.email, password: f.password }, seal: ['password'] });
-      setSentTo(d.email);
-      setStep(2);
+      done.current = false;
+      setWait({ request: d.request, key: d.key, email: d.email, until: Date.now() + d.expiresIn * 1000 });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -92,47 +93,128 @@ export function AdminLogin() {
     }
   }
 
-  async function verify(e) {
-    e.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      const d = await api('/auth/admin/verify', { method: 'POST', body: { email: f.email, code: f.code } });
-      setUser(d.user);
-      nav('/admin', { replace: true });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  // Ask every 2.5 seconds whether the admin approved the sign-in from the email.
+  useEffect(() => {
+    if (!wait) return undefined;
+    let stop = false;
+    const tick = async () => {
+      if (stop || done.current) return;
+      setLeft(Math.max(0, Math.round((wait.until - Date.now()) / 1000)));
+      try {
+        const d = await api('/auth/admin/login/status', { method: 'POST', body: { request: wait.request, key: wait.key } });
+        if (d.user && !done.current) {
+          done.current = true;
+          setUser(d.user);
+          nav('/admin', { replace: true });
+        }
+      } catch (err) {
+        stop = true;
+        setWait(null);
+        setError(err.message);
+      }
+    };
+    tick();
+    const t = setInterval(tick, 2500);
+    return () => { stop = true; clearInterval(t); };
+  }, [wait, nav, setUser]);
 
+  const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return (
     <Shell admin title="Admin control panel" text="Full access: staff accounts, permissions, appointments, blog and SEO settings. For the clinic administrator only.">
-      <form onSubmit={step === 1 ? sendCode : verify}>
+      <form onSubmit={start}>
         <BrandRow />
         <span className="chip" style={{ alignSelf: 'flex-start', background: 'var(--forest-dark)', color: 'var(--soft)', gap: 6 }}><Icon name="shield" size={14} />Admin only</span>
-        <div><h1 style={{ fontSize: 30 }}>Admin sign in</h1><p className="muted" style={{ marginTop: 6 }}>{step === 1 ? 'Sign in with the clinic admin account.' : `We sent a 6-digit code to ${sentTo}.`}</p></div>
-        {step === 1 ? (
+        {!wait ? (
           <>
+            <div><h1 style={{ fontSize: 30 }}>Admin sign in</h1><p className="muted" style={{ marginTop: 6 }}>Sign in with the clinic admin account. You will then approve the sign-in from your email.</p></div>
             <div className="field"><label htmlFor="a-email">Email</label><input id="a-email" className="input" type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></div>
             <div className="field"><label htmlFor="a-pass">Password</label><input id="a-pass" className="input" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></div>
+            {error && <div className="error-box" role="alert">{error}</div>}
+            <button className="abtn primary" style={{ justifyContent: 'center', minHeight: 50, fontSize: 16, background: 'var(--forest-dark)' }} disabled={busy}>{busy ? 'Please wait…' : 'Continue'}</button>
           </>
         ) : (
-          <div className="field">
-            <label htmlFor="a-code">Verification code</label>
-            <input id="a-code" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="\d{6}" style={{ letterSpacing: '.3em', fontSize: 20 }} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} autoFocus required />
-            <span className="small muted">The code expires in 10 minutes. <button type="button" className="mini text" onClick={sendCode} disabled={busy}>Resend code</button></span>
+          <div className="approve-wait" role="status" aria-live="polite">
+            <div className="approve-icon" aria-hidden="true"><Icon name="mail" size={28} /></div>
+            <h1 style={{ fontSize: 28 }}>Check your email</h1>
+            <p className="muted">We sent an approval email to <b>{wait.email}</b>. Open it on any device and tap <b>Approve</b>. This page signs you in by itself.</p>
+            <div className="row" style={{ gap: 10, alignItems: 'center' }}><span className="spin" aria-hidden="true" /><span className="small muted">Waiting for approval… link expires in {mm}</span></div>
+            <p className="small muted">No email? Check the spam folder, or <button type="button" className="mini text" onClick={start} disabled={busy}>send it again</button>.</p>
+            <button type="button" className="mini text" onClick={() => { setWait(null); setF({ ...f, password: '' }); }}>← Cancel and use a different account</button>
           </div>
         )}
-        {error && <div className="error-box" role="alert">{error}</div>}
-        <button className="abtn primary" style={{ justifyContent: 'center', minHeight: 50, fontSize: 16, background: 'var(--forest-dark)' }} disabled={busy}>
-          {busy ? 'Please wait…' : step === 1 ? 'Continue' : 'Sign in as admin'}
-        </button>
-        {step === 2 && <button type="button" className="mini text" onClick={() => { setStep(1); setF({ ...f, code: '' }); }}>← Use a different account</button>}
         <p className="small muted" style={{ textAlign: 'center' }}>Staff member? <Link to="/staff/login">Staff login</Link></p>
         <Link to="/" className="small muted" style={{ alignSelf: 'center' }}>← Back to website</Link>
       </form>
+    </Shell>
+  );
+}
+
+/** Opened from the approval email (often on a phone): approve or deny the admin sign-in. */
+export function AdminApprove() {
+  useTitle('Approve admin sign-in');
+  const q = new URLSearchParams(window.location.search);
+  const r = q.get('r') || '';
+  const t = q.get('t') || '';
+  const intent = q.get('d') === 'deny' ? 'deny' : 'approve';
+  const [info, setInfo] = useState(null);
+  const [result, setResult] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api(`/auth/admin/approve?r=${encodeURIComponent(r)}&t=${encodeURIComponent(t)}`)
+      .then((d) => { setInfo(d); if (d.status !== 'pending') setResult(d.status === 'denied' ? 'denied' : 'approved'); })
+      .catch((e) => setError(e.message));
+  }, [r, t]);
+
+  async function decide(decision) {
+    setBusy(true);
+    setError('');
+    try {
+      const d = await api('/auth/admin/approve', { method: 'POST', body: { r, t, decision } });
+      setResult(d.status);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+
+  const when = info?.at ? new Date(info.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  return (
+    <Shell admin title="Approve admin sign-in" text="Only approve a sign-in that you started yourself, just now.">
+      <div className="approve-wait" style={{ gap: 16 }}>
+        <BrandRow />
+        {!info && !error && <div className="row" style={{ gap: 10 }}><span className="spin" aria-hidden="true" /><span className="muted">Loading…</span></div>}
+        {error && !result && <div className="error-box" role="alert">{error}</div>}
+        {info && !result && (
+          <>
+            <h1 style={{ fontSize: 28 }}>Is this you signing in?</h1>
+            <dl className="approve-facts">
+              <dt>Account</dt><dd>{info.name} ({info.email})</dd>
+              <dt>When</dt><dd>{when}</dd>
+              <dt>Device</dt><dd>{info.device}</dd>
+              <dt>IP address</dt><dd>{info.ip}</dd>
+            </dl>
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="abtn primary" style={{ minHeight: 48, background: 'var(--forest-dark)', order: intent === 'deny' ? 2 : 1 }} disabled={busy} onClick={() => decide('approve')}><Icon name="check" size={16} />Yes, approve</button>
+              <button type="button" className="abtn danger" style={{ minHeight: 48, order: intent === 'deny' ? 1 : 2 }} disabled={busy} onClick={() => decide('deny')}>No, deny</button>
+            </div>
+            <p className="small muted">If you did not just try to sign in, choose <b>Deny</b> and change your password.</p>
+          </>
+        )}
+        {result === 'approved' && (
+          <>
+            <div className="approve-icon ok" aria-hidden="true"><Icon name="check" size={28} /></div>
+            <h1 style={{ fontSize: 28 }}>Sign-in approved</h1>
+            <p className="muted">The admin panel opens by itself on the device where you entered the password. You can close this page.</p>
+          </>
+        )}
+        {result === 'denied' && (
+          <>
+            <div className="approve-icon bad" aria-hidden="true"><Icon name="shield" size={28} /></div>
+            <h1 style={{ fontSize: 28 }}>Sign-in denied</h1>
+            <p className="muted">Nobody was signed in. If you did not start this sign-in, someone else knows your admin password. Change it as soon as possible.</p>
+          </>
+        )}
+        <Link to="/" className="small muted">← Back to website</Link>
+      </div>
     </Shell>
   );
 }
