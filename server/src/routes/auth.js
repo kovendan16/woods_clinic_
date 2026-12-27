@@ -81,27 +81,10 @@ function ipOf(req) {
 }
 
 /**
- * Staff "Forgot password?": a short message (name, how to reach them) goes to the admin dashboard
- * (bell, push and the Staff page), where the admin picks the account and sets a new password.
- * If the email typed on the sign-in form matches an account, the request is linked to it.
- * The answer is always the same, so the form cannot be used to find out who works at the clinic.
+ * Staff "Forgot password?": the person enters their registered email or name (and an optional message).
+ * A match goes to the admin dashboard (bell, push, dashboard and Staff page) to set a new password;
+ * no match is refused on the page. The limit of 5 tries an hour per IP stops anyone guessing names.
  */
-/**
- * Finds the staff account a message is about: an email written in it, else the full name, else a first
- * name that only one person has. Returns null when unsure, so the admin picks the account.
- */
-async function userFromMessage(note) {
-  const text = ` ${note.toLowerCase().replace(/[^a-z0-9@._+-]+/g, ' ')} `;
-  const users = await User.find({ active: true }).select('name email').lean();
-  const byEmail = users.find((u) => text.includes(` ${u.email} `));
-  if (byEmail) return User.findById(byEmail._id);
-  const words = (n) => n.toLowerCase().replace(/^(dr|mr|mrs|ms|miss)\.?\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  const full = users.filter((u) => words(u.name).length > 2 && text.includes(` ${words(u.name)} `));
-  if (full.length === 1) return User.findById(full[0]._id);
-  const first = users.filter((u) => { const w = words(u.name).split(' ')[0]; return w.length > 2 && text.includes(` ${w} `); });
-  return first.length === 1 ? User.findById(first[0]._id) : null;
-}
-
 router.post('/forgot-password', forgotLimiter, asyncHandler(async (req, res) => {
   const txt = (v, n) => stripTags(typeof v === 'string' ? v : '').trim().slice(0, n);
   const who = txt(req.body?.who, 200); // email or name, as the staff member typed it
@@ -117,15 +100,16 @@ router.post('/forgot-password', forgotLimiter, asyncHandler(async (req, res) => 
     const same = (await User.find({ active: true }).select('name').lean()).filter((u) => norm(u.name) === norm(who));
     if (same.length === 1) { user = await User.findById(same[0]._id); matchedBy = 'name'; }
   }
-  if (!user) { user = await userFromMessage(`${who} ${note}`); if (user) matchedBy = 'message'; }
+  // Only a registered email or name sends a request; anything else is answered on the page and the admin is not bothered.
+  if (!user) throw new HttpError(404, 'No staff account was found with that email or name. Check the spelling, or contact the clinic admin.');
   const device = deviceName(req.get('user-agent'));
-  if (user) await PasswordReset.updateMany({ user: user._id, status: 'pending' }, { status: 'dismissed', handledBy: 'Replaced by a newer request', handledAt: new Date() });
-  const r = await PasswordReset.create({ user: user?._id, matchedBy, who, note: note || undefined, ip: ipOf(req), device });
+  await PasswordReset.updateMany({ user: user._id, status: 'pending' }, { status: 'dismissed', handledBy: 'Replaced by a newer request', handledAt: new Date() });
+  const r = await PasswordReset.create({ user: user._id, matchedBy, who, note: note || undefined, ip: ipOf(req), device });
   await notify({
-    type: 'password', perm: 'staff', actor: user?.name || who,
-    link: user ? `/admin/staff?reset=${user._id}` : `/admin/staff?request=${r._id}`,
-    title: user ? `${user.name} forgot their password` : `Forgot password request: ${who}`,
-    body: note ? `"${note}"` : user ? `${user.email} asked for a new password` : 'No account matched what they typed. Pick the account on the Staff page.'
+    type: 'password', perm: 'staff', actor: user.name,
+    link: `/admin/staff?reset=${user._id}`,
+    title: `${user.name} forgot their password`,
+    body: note ? `"${note}"` : `${user.email} asked for a new password`
   });
   res.json({ ok: true });
 }));
