@@ -48,6 +48,7 @@ export const IMG = {
   yoga: '/images/yoga.jpg',
   yogaCalm: '/images/yoga-calm.jpg',
   mind: '/images/calm-mind.jpg',
+  sleep: '/images/sleep.jpg', // Pexels photo 3765109 (free licence)
   gut: '/images/gut.jpg',
   joint: '/images/joint.jpg',
   diabetes: '/images/diabetes.jpg',
@@ -161,7 +162,7 @@ export const CONDITIONS = [
   { name: 'Blood Pressure', img: IMG.flowerHands, alt: 'Hands holding a glass with flowers', text: 'Support for blood pressure, especially when linked to stress, with flower medicine, acupuncture and breathing practice.', concerns: ['High blood pressure', 'Stress-related BP'], help: ['Flower medicine', 'Acupuncture', 'Yoga therapy'], video: 'https://www.youtube.com/watch?v=FW72DNhd85o' },
   { name: 'Respiratory Problems', img: IMG.yogaCalm, alt: 'Person practising calm breathing', text: 'Support for breathing problems with acupuncture, acupressure and breathing exercises.', concerns: ['Sinusitis', 'Asthma', 'Breathlessness'], help: ['Acupuncture', 'Acupressure', 'Yoga breathing'], video: 'https://www.youtube.com/watch?v=muUfWWFP6QU' },
   { name: 'Psychological Problems', img: IMG.mind, alt: 'Woman with eyes closed, breathing calmly', text: 'Gentle support for emotional wellbeing with Bach flower medicine, homeopathy and relaxation.', concerns: ['Stress', 'Anxiety', 'Fear and worry', 'Low mood'], help: ['Flower medicine', 'Homeopathy', 'Yoga therapy'], video: 'https://www.youtube.com/watch?v=WvQYWNsIAeI' },
-  { name: 'Insomnia', img: IMG.mind, alt: 'Person resting calmly', text: 'Support for better sleep with flower remedies, acupressure and an evening routine.', concerns: ['Difficulty falling asleep', 'Waking at night', 'Racing thoughts'], help: ['Flower medicine', 'Acupressure', 'Yoga therapy'] },
+  { name: 'Insomnia', img: IMG.sleep, alt: 'Woman sleeping peacefully on a pillow', text: 'Support for better sleep with flower remedies, acupressure and an evening routine.', concerns: ['Difficulty falling asleep', 'Waking at night', 'Racing thoughts'], help: ['Flower medicine', 'Acupressure', 'Yoga therapy'] },
   { name: 'Gastritis and Gut Problems', img: IMG.gut, alt: 'Person holding their stomach', text: 'Support for digestion with acupuncture, acupressure and advice on eating habits.', concerns: ['Gastritis', 'Acidity', 'Bloating'], help: ['Acupuncture', 'Acupressure', 'Lifestyle advice'], video: 'https://www.youtube.com/watch?v=mYTRj0sbAMg' },
   { name: 'Others', img: IMG.featured, alt: 'Calm wellness room', text: 'Woods Clinic also sees many other concerns. Ask during your consultation.', concerns: ['Vertigo', 'PCOD', 'Thyroid', 'Skin', 'Pregnancy issues', 'Kidney', 'Frequent urination', 'Piles', 'Fissures'], help: ['Holistic care plan'], video: 'https://www.youtube.com/watch?v=PaVflSOpILY' }
 ];
