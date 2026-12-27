@@ -11,7 +11,7 @@ export const STATIC_PAGES = [
   ['/', '1.0'], ['/about', '0.8'], ['/clinic', '0.7'], ['/insights', '0.6'],
   ['/services/flower-medicine', '0.8'], ['/services/homeopathy', '0.8'], ['/services/physiotherapy', '0.7'],
   ['/services/acupuncture', '0.7'], ['/services/seed-therapy', '0.7'], ['/services/yoga-therapy', '0.7'],
-  ['/contact', '0.7'], ['/blog', '0.8'], ['/privacy-policy', '0.3']
+  ['/contact', '0.7'], ['/blog', '0.8'], ['/privacy-policy', '0.3'], ['/terms-and-conditions', '0.3']
 ];
 
 export function siteBase(s) {

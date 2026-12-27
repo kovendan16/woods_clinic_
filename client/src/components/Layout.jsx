@@ -155,7 +155,7 @@ export function Footer() {
             <a href={CLINIC.reviews} target="_blank" rel="noreferrer">Google reviews</a>
             <Link to="/staff/login">Staff login</Link>
             <Link to="/privacy-policy">Privacy Policy</Link>
-            <a href="#">Terms and Conditions</a>
+            <Link to="/terms-and-conditions">Terms and Conditions</Link>
           </span>
         </div>
       </div>

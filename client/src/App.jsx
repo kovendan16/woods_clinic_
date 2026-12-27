@@ -7,6 +7,7 @@ import About from './pages/About.jsx';
 import ServicePage from './pages/ServicePage.jsx';
 import Contact from './pages/Contact.jsx';
 import Privacy from './pages/Privacy.jsx';
+import Terms from './pages/Terms.jsx';
 import Blog from './pages/Blog.jsx';
 import BlogPost from './pages/BlogPost.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="services/:slug" element={<ServicePage />} />
           <Route path="contact" element={<Contact />} />
           <Route path="privacy-policy" element={<Privacy />} />
+          <Route path="terms-and-conditions" element={<Terms />} />
           <Route path="blog" element={<Blog />} />
           <Route path="blog/category/:category" element={<Blog />} />
           <Route path="blog/:slug" element={<BlogPost />} />

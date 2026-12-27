@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom';
-import useTitle from '../components/useTitle.js';
+import LegalPage from '../components/LegalPage.jsx';
 import { CLINIC } from '../data/site.js';
 
 const UPDATED = '27 December 2026';
@@ -110,34 +109,14 @@ const SECTIONS = [
 ];
 
 export default function Privacy() {
-  useTitle('Privacy Policy', 'How Woods Clinic collects, uses and protects your personal and health information.');
   return (
-    <section className="wrap fade" style={{ paddingTop: 'clamp(40px, 6vw, 72px)' }}>
-      <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/">Home</Link> / Privacy Policy</nav>
-      <div style={{ maxWidth: 760, margin: '24px auto 0' }}>
-        <h1 className="h1">Privacy Policy</h1>
-        <p className="muted" style={{ marginTop: 10 }}>Last updated: {UPDATED}</p>
-        <div className="prose legal" style={{ marginTop: 24 }}>
-          <p>{CLINIC.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) respects your privacy. This policy explains what information we collect when you use this website, book an appointment or have a consultation with us, and how we look after it.</p>
-          <nav className="card legal-toc" aria-label="Contents">
-            <strong>Contents</strong>
-            <ol>{SECTIONS.map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.title}</a></li>)}<li><a href="#contact">Contact us</a></li></ol>
-          </nav>
-          {SECTIONS.map((s) => (
-            <div key={s.id}>
-              <h2 id={s.id}>{s.title}</h2>
-              {s.body}
-            </div>
-          ))}
-          <h2 id="contact">Contact us</h2>
-          <p>For any question about your privacy or to make a request:</p>
-          <ul>
-            <li>Phone: <a href={CLINIC.tel}>{CLINIC.phone}</a></li>
-            <li>WhatsApp: <a href={CLINIC.whatsapp} target="_blank" rel="noreferrer">message us</a></li>
-            <li>Visit: {CLINIC.address}</li>
-          </ul>
-        </div>
-      </div>
-    </section>
+    <LegalPage
+      title="Privacy Policy"
+      description="How Woods Clinic collects, uses and protects your personal and health information."
+      updated={UPDATED}
+      intro={<p>{CLINIC.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) respects your privacy. This policy explains what information we collect when you use this website, book an appointment or have a consultation with us, and how we look after it.</p>}
+      sections={SECTIONS}
+      other={{ to: '/terms-and-conditions', label: 'Terms and Conditions' }}
+    />
   );
 }
