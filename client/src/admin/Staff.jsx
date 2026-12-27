@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icons.jsx';
 import { api } from '../api.js';
 import { useAuth } from './auth.jsx';
@@ -57,6 +58,21 @@ function PermPicker({ value, onChange, label, small }) {
   );
 }
 
+/** A random 12-character password, easy to read out (no 0/O, 1/l/I). */
+function makePassword() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+}
+
+const ago = (d) => {
+  const m = Math.round((Date.now() - new Date(d)) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  if (m < 60 * 24) return `${Math.round(m / 60)} h ago`;
+  return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+
 // ---- CSV import / export
 const CSV_HEAD = ['name', 'email', 'role', 'active', 'password', ...PERMS.map(([k]) => k)];
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -111,12 +127,56 @@ export default function Staff() {
   const [f, setF] = useState(null);
   const [resetFor, setResetFor] = useState(null);
   const [newPass, setNewPass] = useState('');
+  const [requests, setRequests] = useState([]);
+  const [shared, setShared] = useState(null); // { name, email, password } just set, to pass on
+  const [params, setParams] = useSearchParams();
   const [importing, setImporting] = useState(false);
   const [report, setReport] = useState(null);
   const fileRef = useRef(null);
 
-  const load = () => api('/users').then((d) => setItems(d.items)).catch((e) => toast(e.message));
+  const load = () => {
+    api('/users/reset-requests').then((d) => setRequests(d.items)).catch(() => {});
+    return api('/users').then((d) => setItems(d.items)).catch((e) => toast(e.message));
+  };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opened from a "forgot their password" notification: open the new-password form for that person.
+  const resetParam = params.get('reset');
+  useEffect(() => {
+    if (!resetParam || !items.length) return;
+    const u = items.find((x) => x.id === resetParam);
+    if (u) openReset(u);
+    params.delete('reset');
+    setParams(params, { replace: true });
+  }, [resetParam, items]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function openReset(u) {
+    setResetFor(u);
+    setNewPass(makePassword());
+    setShared(null);
+    setTimeout(() => document.getElementById('r-pass')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  }
+
+  async function setPassword(e) {
+    e.preventDefault();
+    const u = resetFor;
+    try {
+      await api(`/users/${u.id}`, { method: 'PATCH', body: { password: newPass }, seal: ['password'] });
+      toast(`New password set for ${u.name}`);
+      setShared({ name: u.name, email: u.email, password: newPass });
+      setResetFor(null);
+      load();
+    } catch (err) { toast(err.message); }
+  }
+
+  async function dismiss(r) {
+    try {
+      await api(`/users/reset-requests/${r.id}/dismiss`, { method: 'POST', body: {} });
+      setRequests((list) => list.filter((x) => x.id !== r.id));
+    } catch (err) { toast(err.message); }
+  }
+
+  const copy = (text) => navigator.clipboard?.writeText(text).then(() => toast('Copied'), () => toast('Could not copy'));
 
   function exportCSV() {
     const yn = (b) => (b ? 'yes' : 'no');
@@ -212,6 +272,43 @@ export default function Staff() {
         <button className="abtn primary" onClick={() => setF(f ? null : BLANK)}><Icon name="plus" size={16} />Add staff member</button>
       </PageHead>
 
+      {requests.length > 0 && (
+        <div className="panel pad stack reset-requests" style={{ gap: 12 }} role="region" aria-label="Password reset requests">
+          <div className="row" style={{ gap: 10 }}><Icon name="shield" size={18} /><strong>Forgot password requests ({requests.length})</strong></div>
+          {requests.map((r) => {
+            const u = items.find((x) => x.id === r.userId);
+            const locked = r.role === 'admin' && me.role !== 'admin';
+            return (
+              <div key={r.id} className="reset-req">
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{r.name} <span className="small muted" style={{ fontWeight: 400 }}>· {r.email}</span></div>
+                  <div className="small muted">Asked {ago(r.at)} from {r.device}{r.ip ? `, IP ${r.ip}` : ''}</div>
+                  {r.note && <div className="small" style={{ marginTop: 4 }}>\u201c{r.note}\u201d</div>}
+                </div>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  {u && !locked ? <button className="mini primary" onClick={() => openReset(u)}>Set new password</button> : <span className="small muted">Only the admin can reset this account</span>}
+                  <button className="mini text" onClick={() => dismiss(r)} title="Remove this request without changing the password">Dismiss</button>
+                </div>
+              </div>
+            );
+          })}
+          <p className="small muted" style={{ margin: 0 }}>Not expecting a request? Check with the person first: anyone who knows their email can send one. The password does not change until you set a new one.</p>
+        </div>
+      )}
+
+      {shared && (
+        <div className="panel pad stack" style={{ gap: 10, borderColor: 'var(--forest)' }} role="status">
+          <strong>Share the new password with {shared.name} privately</strong>
+          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+            <code className="pass-show">{shared.password}</code>
+            <button className="mini" onClick={() => copy(shared.password)}>Copy password</button>
+            <button className="mini" onClick={() => copy(`Your Woods Clinic staff login\nEmail: ${shared.email}\nNew password: ${shared.password}\nSign in at ${window.location.origin}/staff/login`)}>Copy message</button>
+            <button className="mini text" onClick={() => setShared(null)}>Done</button>
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>It is shown only now. Tell them in person, by phone or WhatsApp; they can change it after signing in.</p>
+        </div>
+      )}
+
       {report && (
         <div className="panel pad stack" style={{ gap: 8 }} role="status">
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -282,7 +379,7 @@ export default function Staff() {
                   <td data-label="Status"><Switch checked={u.active} label={`Account active for ${u.name}`} on="Active" off="Inactive" onChange={(v) => (self || locked ? null : patch(u, { active: v }, v ? 'Account switched on' : 'Account switched off'))} /></td>
                   <td className="t-actions" style={{ textAlign: 'right' }}>
                     <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                      {!locked && <button className="mini" onClick={() => { setResetFor(u); setNewPass(''); }}>Reset password</button>}
+                      {!locked && <button className="mini" onClick={() => openReset(u)}>Reset password</button>}
                       {!self && !locked && <button className="mini danger" onClick={() => remove(u)}>Remove</button>}
                     </div>
                   </td>
@@ -294,8 +391,9 @@ export default function Staff() {
       </div>
 
       {resetFor && (
-        <form className="panel pad row" style={{ gap: 12, alignItems: 'end' }} onSubmit={(e) => { e.preventDefault(); patch(resetFor, { password: newPass }, 'Password changed'); setResetFor(null); }}>
+        <form className="panel pad row" style={{ gap: 12, alignItems: 'end' }} onSubmit={setPassword}>
           <div className="field" style={{ flex: '1 1 280px' }}><label htmlFor="r-pass">New password for {resetFor.name}</label><input id="r-pass" className="input" type="text" autoComplete="new-password" minLength={10} required value={newPass} onChange={(e) => setNewPass(e.target.value)} /></div>
+          <button type="button" className="abtn secondary" onClick={() => setNewPass(makePassword())}>New random</button>
           <button className="abtn primary">Set password</button>
           <button type="button" className="abtn secondary" onClick={() => setResetFor(null)}>Cancel</button>
         </form>

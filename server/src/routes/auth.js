@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { loginKeyLimiter, loginLimiter } from '../middleware/rateLimits.js';
+import { forgotLimiter, loginKeyLimiter, loginLimiter } from '../middleware/rateLimits.js';
 import { User } from '../models/User.js';
 import { asyncHandler, HttpError } from '../middleware/errors.js';
 import { clearSession, issueSession, requireAuth } from '../middleware/auth.js';
 import { sendMail } from '../utils/mailer.js';
 import { LoginRequest } from '../models/LoginRequest.js';
+import { PasswordReset } from '../models/PasswordReset.js';
+import { notify } from '../models/Notification.js';
+import { stripTags } from '../middleware/security.js';
 import { env } from '../config/env.js';
 import { issueChallenge, unseal } from '../services/sealed.js';
 
@@ -72,6 +75,39 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   res.json({ user: user.toPublic() });
 }));
 
+function ipOf(req) {
+  const raw = String(req.ip || '').replace(/^::ffff:/, '').slice(0, 80);
+  return raw === '::1' || raw === '127.0.0.1' ? `${raw} (this computer)` : raw || 'unknown';
+}
+
+/**
+ * Staff "Forgot password?": tells the admin dashboard (bell, push and the Staff page), where the admin
+ * sets a new password. The answer is the same whether or not the email has an account, so the form
+ * cannot be used to find out who works at the clinic.
+ */
+router.post('/forgot-password', forgotLimiter, asyncHandler(async (req, res) => {
+  const email = clean(typeof req.body?.email === 'string' ? req.body.email : '').toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new HttpError(400, 'Please enter the email you use to sign in.');
+  const note = stripTags(typeof req.body?.note === 'string' ? req.body.note : '').trim().slice(0, 300);
+  const user = await User.findOne({ email, active: true });
+  if (user) {
+    const recent = await PasswordReset.findOne({ user: user._id, status: 'pending', createdAt: { $gt: new Date(Date.now() - 30 * 60 * 1000) } });
+    if (recent) {
+      if (note) { recent.note = note; await recent.save(); }
+    } else {
+      await PasswordReset.updateMany({ user: user._id, status: 'pending' }, { status: 'dismissed', handledBy: 'Replaced by a newer request', handledAt: new Date() });
+      const device = deviceName(req.get('user-agent'));
+      await PasswordReset.create({ user: user._id, note: note || undefined, ip: ipOf(req), device });
+      await notify({
+        type: 'password', perm: 'staff', actor: user.name, link: `/admin/staff?reset=${user._id}`,
+        title: `${user.name} forgot their password`,
+        body: note ? `${user.email}: "${note}"` : `${user.email} asked for a new password (${device})`
+      });
+    }
+  }
+  res.json({ ok: true });
+}));
+
 // ---- Admin sign-in: password, then approval by email (instead of a 6-digit code)
 const APPROVE_MINUTES = 10;
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
@@ -118,8 +154,7 @@ router.post('/admin/login', loginLimiter, asyncHandler(async (req, res) => {
   const token = crypto.randomBytes(32).toString('base64url');
   const key = crypto.randomBytes(32).toString('base64url');
   const device = deviceName(req.get('user-agent'));
-  const rawIp = String(req.ip || '').replace(/^::ffff:/, '').slice(0, 80);
-  const ip = rawIp === '::1' || rawIp === '127.0.0.1' ? `${rawIp} (this computer)` : rawIp || 'unknown';
+  const ip = ipOf(req);
   const reqDoc = await LoginRequest.create({
     user: user._id, tokenHash: sha(token), keyHash: sha(key), ip, device,
     expiresAt: new Date(Date.now() + APPROVE_MINUTES * 60 * 1000)

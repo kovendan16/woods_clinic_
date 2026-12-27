@@ -86,3 +86,4 @@ export const bookingLimiter = limiter({ name: 'booking', minutes: 60, limit: 10,
 export const joinLimiter = limiter({ name: 'join', limit: 60, message: 'Too many attempts. Please wait a few minutes and try again.' });
 export const uploadLimiter = limiter({ name: 'upload', limit: 40, message: 'Too many uploads. Please wait a few minutes and try again.' });
 export const importLimiter = limiter({ name: 'import', minutes: 60, limit: 20, message: 'Too many imports. Please wait a while and try again.' });
+export const forgotLimiter = limiter({ name: 'forgot', minutes: 60, limit: 5, message: 'Too many requests. Please wait an hour, or call the clinic admin.' });

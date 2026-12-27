@@ -34,6 +34,21 @@ export function StaffLogin() {
   const [f, setF] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(null); // { note, sent } while asking the admin for a new password
+
+  async function askReset(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await api('/auth/forgot-password', { method: 'POST', body: { email: f.email, note: forgot.note } });
+      setForgot({ ...forgot, sent: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -52,17 +67,41 @@ export function StaffLogin() {
 
   return (
     <Shell title="Staff area" text="For reception, doctors and content staff: manage appointments and blog posts.">
-      <form onSubmit={submit}>
-        <BrandRow />
-        <div><h1 style={{ fontSize: 30 }}>Sign in</h1><p className="muted" style={{ marginTop: 6 }}>Use the account your administrator created for you.</p></div>
-        <div className="field"><label htmlFor="s-email">Email</label><input id="s-email" className="input" type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></div>
-        <div className="field"><label htmlFor="s-pass">Password</label><input id="s-pass" className="input" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></div>
-        {error && <div className="error-box" role="alert">{error}</div>}
-        <button className="abtn primary" style={{ justifyContent: 'center', minHeight: 50, fontSize: 16 }} disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <p className="small muted" style={{ textAlign: 'center' }}>Forgot your password? Ask the clinic admin to reset it.</p>
-        <p className="small muted" style={{ textAlign: 'center' }}>Are you the clinic admin? <Link to="/admin/login">Admin login</Link></p>
-        <Link to="/" className="small muted" style={{ alignSelf: 'center' }}>← Back to website</Link>
-      </form>
+      {forgot ? (
+        <form onSubmit={askReset}>
+          <BrandRow />
+          {forgot.sent ? (
+            <div className="approve-wait" role="status">
+              <div className="approve-icon ok" aria-hidden="true"><Icon name="check" size={28} /></div>
+              <h1 style={{ fontSize: 28 }}>Request sent</h1>
+              <p className="muted">If <b>{f.email}</b> has a staff account, the clinic admin can now see your request in the admin dashboard. They will set a new password and share it with you.</p>
+              <p className="small muted">In a hurry? Call or message the admin and tell them you sent the request.</p>
+              <button type="button" className="abtn secondary" style={{ justifyContent: 'center' }} onClick={() => { setForgot(null); setF({ ...f, password: '' }); }}>← Back to sign in</button>
+            </div>
+          ) : (
+            <>
+              <div><h1 style={{ fontSize: 30 }}>Forgot password?</h1><p className="muted" style={{ marginTop: 6 }}>Send a request to the clinic admin. They will set a new password for you.</p></div>
+              <div className="field"><label htmlFor="f-email">Your email (the one you sign in with)</label><input id="f-email" className="input" type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required autoFocus /></div>
+              <div className="field"><label htmlFor="f-note">Message to the admin (optional)</label><textarea id="f-note" className="input" rows={3} maxLength={300} placeholder="For example: please call me on my mobile" value={forgot.note} onChange={(e) => setForgot({ ...forgot, note: e.target.value })} /></div>
+              {error && <div className="error-box" role="alert">{error}</div>}
+              <button className="abtn primary" style={{ justifyContent: 'center', minHeight: 50, fontSize: 16 }} disabled={busy}>{busy ? 'Sending…' : 'Send request to admin'}</button>
+              <button type="button" className="mini text" style={{ alignSelf: 'center' }} onClick={() => { setForgot(null); setError(''); }}>← Back to sign in</button>
+            </>
+          )}
+        </form>
+      ) : (
+        <form onSubmit={submit}>
+          <BrandRow />
+          <div><h1 style={{ fontSize: 30 }}>Sign in</h1><p className="muted" style={{ marginTop: 6 }}>Use the account your administrator created for you.</p></div>
+          <div className="field"><label htmlFor="s-email">Email</label><input id="s-email" className="input" type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></div>
+          <div className="field"><label htmlFor="s-pass">Password</label><input id="s-pass" className="input" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></div>
+          {error && <div className="error-box" role="alert">{error}</div>}
+          <button className="abtn primary" style={{ justifyContent: 'center', minHeight: 50, fontSize: 16 }} disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <button type="button" className="mini text" style={{ alignSelf: 'center' }} onClick={() => { setForgot({ note: '', sent: false }); setError(''); }}>Forgot password?</button>
+          <p className="small muted" style={{ textAlign: 'center' }}>Are you the clinic admin? <Link to="/admin/login">Admin login</Link></p>
+          <Link to="/" className="small muted" style={{ alignSelf: 'center' }}>← Back to website</Link>
+        </form>
+      )}
     </Shell>
   );
 }

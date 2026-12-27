@@ -311,6 +311,11 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
 .approve-icon.bad { background: #FBE3E0; color: #B3261E; }
 .approve-facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; padding: 16px 18px; border-radius: 16px; background: #fff; border: 1px solid var(--line, #E4E2D6); font-size: 15px; }
 .approve-facts dt { color: var(--muted); }
+/* Forgot-password requests on the Staff page */
+.reset-requests { border-color: #E8C27A; background: #FFFBF1; }
+.reset-req { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px solid var(--line, #E4E2D6); }
+.pass-show { font-family: Consolas, monospace; font-size: 18px; padding: 6px 12px; border-radius: 10px; background: #EEF7E4; letter-spacing: .04em; user-select: all; }
+@media (max-width: 640px) { .reset-req { flex-direction: column; align-items: stretch; } .reset-req > .row { justify-content: flex-start !important; } }
 .approve-facts dd { margin: 0; font-weight: 600; word-break: break-word; }
 .abtn.danger { background: #fff; border-color: #B3261E; color: #B3261E; }
 .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--soft, #DDEFC4); border-top-color: var(--forest); animation: spin 0.8s linear infinite; flex: none; }

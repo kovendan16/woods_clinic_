@@ -4,6 +4,7 @@ import { asyncHandler, HttpError } from '../middleware/errors.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { unseal } from '../services/sealed.js';
 import { importLimiter } from '../middleware/rateLimits.js';
+import { PasswordReset } from '../models/PasswordReset.js';
 
 const router = Router();
 router.use(requireAuth, requirePermission('staff'));
@@ -17,6 +18,24 @@ function pickPermissions(p = {}) {
 router.get('/', asyncHandler(async (req, res) => {
   const users = await User.find().sort({ role: 1, name: 1 });
   res.json({ items: users.map((u) => u.toPublic()) });
+}));
+
+/** Waiting "Forgot password?" requests from the staff login page. */
+router.get('/reset-requests', asyncHandler(async (req, res) => {
+  const list = await PasswordReset.find({ status: 'pending' }).sort({ createdAt: -1 }).limit(100)
+    .populate('user', 'name email role active').lean();
+  res.json({
+    items: list.filter((r) => r.user).map((r) => ({
+      id: String(r._id), userId: String(r.user._id), name: r.user.name, email: r.user.email, role: r.user.role,
+      note: r.note || '', device: r.device, ip: r.ip, at: r.createdAt
+    }))
+  });
+}));
+
+router.post('/reset-requests/:id/dismiss', asyncHandler(async (req, res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw new HttpError(404, 'Request not found.');
+  await PasswordReset.updateOne({ _id: req.params.id, status: 'pending' }, { status: 'dismissed', handledBy: req.user.name, handledAt: new Date() });
+  res.json({ ok: true });
 }));
 
 router.post('/', asyncHandler(async (req, res) => {
@@ -114,8 +133,11 @@ router.patch('/:id',asyncHandler(async (req, res) => {
   if (password) {
     if (String(password).length < 10) throw new HttpError(400, 'The password needs at least 10 characters.');
     await user.setPassword(String(password));
+    user.failedLogins = 0; // a new password also unlocks the account
+    user.lockedUntil = undefined;
   }
   await user.save();
+  if (password) await PasswordReset.updateMany({ user: user._id, status: 'pending' }, { status: 'done', handledBy: req.user.name, handledAt: new Date() });
   res.json({ item: user.toPublic() });
 }));
 
