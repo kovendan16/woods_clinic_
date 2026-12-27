@@ -26,12 +26,16 @@ function BrandRow() {
   return <div className="row" style={{ gap: 10 }}><img src={IMG.logo} alt="" style={{ height: 44 }} /><strong style={{ fontSize: 20 }}>Woods <span style={{ color: 'var(--forest)' }}>Clinic</span></strong></div>;
 }
 
+// The last staff email that signed in on this device, so a "Forgot password?" message shows who it is.
+const LAST_EMAIL = 'wc-staff-email';
+const lastEmail = () => { try { return localStorage.getItem(LAST_EMAIL) || ''; } catch { return ''; } };
+
 export function StaffLogin() {
   useTitle('Staff login');
   const { setUser } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
-  const [f, setF] = useState({ email: '', password: '' });
+  const [f, setF] = useState({ email: lastEmail(), password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(null); // { note, sent } while asking the admin for a new password
@@ -41,7 +45,7 @@ export function StaffLogin() {
     setError('');
     setBusy(true);
     try {
-      await api('/auth/forgot-password', { method: 'POST', body: { email: f.email, note: forgot.note } });
+      await api('/auth/forgot-password', { method: 'POST', body: { email: f.email || lastEmail(), note: forgot.note } });
       setForgot({ ...forgot, sent: true });
     } catch (err) {
       setError(err.message);
@@ -56,6 +60,7 @@ export function StaffLogin() {
     setBusy(true);
     try {
       const d = await api('/auth/login', { method: 'POST', body: { email: f.email, password: f.password }, seal: ['password'] });
+      try { localStorage.setItem(LAST_EMAIL, d.user.email); } catch { /* private mode */ }
       setUser(d.user);
       nav(loc.state?.from || '/admin', { replace: true });
     } catch (err) {

@@ -27,7 +27,7 @@ router.get('/reset-requests', asyncHandler(async (req, res) => {
   res.json({
     items: list.map((r) => ({
       id: String(r._id), userId: r.user ? String(r.user._id) : '', name: r.user?.name || '', email: r.user?.email || '', role: r.user?.role || '',
-      note: r.note || '', device: r.device, ip: r.ip, at: r.createdAt
+      matchedBy: r.matchedBy || '', note: r.note || '', device: r.device, ip: r.ip, at: r.createdAt
     }))
   });
 }));

@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 const passwordResetSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true }, // set when the sign-in email matched an account
+    matchedBy: { type: String, enum: ['email', 'message'] }, // how the account was found
     note: { type: String, maxlength: 500 }, // the staff member's message (who they are, how to reach them)
     ip: { type: String, maxlength: 80 },
     device: { type: String, maxlength: 80 },

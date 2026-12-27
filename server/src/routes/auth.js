@@ -86,14 +86,32 @@ function ipOf(req) {
  * If the email typed on the sign-in form matches an account, the request is linked to it.
  * The answer is always the same, so the form cannot be used to find out who works at the clinic.
  */
+/**
+ * Finds the staff account a message is about: an email written in it, else the full name, else a first
+ * name that only one person has. Returns null when unsure, so the admin picks the account.
+ */
+async function userFromMessage(note) {
+  const text = ` ${note.toLowerCase().replace(/[^a-z0-9@._+-]+/g, ' ')} `;
+  const users = await User.find({ active: true }).select('name email').lean();
+  const byEmail = users.find((u) => text.includes(` ${u.email} `));
+  if (byEmail) return User.findById(byEmail._id);
+  const words = (n) => n.toLowerCase().replace(/^(dr|mr|mrs|ms|miss)\.?\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const full = users.filter((u) => words(u.name).length > 2 && text.includes(` ${words(u.name)} `));
+  if (full.length === 1) return User.findById(full[0]._id);
+  const first = users.filter((u) => { const w = words(u.name).split(' ')[0]; return w.length > 2 && text.includes(` ${w} `); });
+  return first.length === 1 ? User.findById(first[0]._id) : null;
+}
+
 router.post('/forgot-password', forgotLimiter, asyncHandler(async (req, res) => {
   const note = stripTags(typeof req.body?.note === 'string' ? req.body.note : '').trim().slice(0, 500);
   if (note.length < 3) throw new HttpError(400, 'Please write your name and a short message for the admin.');
   const email = clean(typeof req.body?.email === 'string' ? req.body.email : '').toLowerCase().slice(0, 200);
-  const user = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? await User.findOne({ email, active: true }) : null;
+  let user = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? await User.findOne({ email, active: true }) : null;
+  let matchedBy = user ? 'email' : undefined;
+  if (!user) { user = await userFromMessage(note); if (user) matchedBy = 'message'; }
   const device = deviceName(req.get('user-agent'));
   if (user) await PasswordReset.updateMany({ user: user._id, status: 'pending' }, { status: 'dismissed', handledBy: 'Replaced by a newer request', handledAt: new Date() });
-  const r = await PasswordReset.create({ user: user?._id, note, ip: ipOf(req), device });
+  const r = await PasswordReset.create({ user: user?._id, matchedBy, note, ip: ipOf(req), device });
   await notify({
     type: 'password', perm: 'staff', actor: user?.name || 'Staff login page',
     link: user ? `/admin/staff?reset=${user._id}` : `/admin/staff?request=${r._id}`,

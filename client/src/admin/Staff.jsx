@@ -288,26 +288,28 @@ export default function Staff() {
         <div className="panel pad stack reset-requests" style={{ gap: 12 }} role="region" aria-label="Password reset requests">
           <div className="row" style={{ gap: 10 }}><Icon name="shield" size={18} /><strong>Forgot password requests ({requests.length})</strong></div>
           {requests.map((r) => {
-            const u = items.find((x) => x.id === (r.userId || pick[r.id]));
-            const locked = r.role === 'admin' && me.role !== 'admin';
+            const chosen = pick[r.id] ?? r.userId;
+            const u = items.find((x) => x.id === chosen);
+            const locked = u?.role === 'admin' && me.role !== 'admin';
             return (
               <div key={r.id} className="reset-req">
                 <div style={{ minWidth: 0 }}>
-                  {r.userId
-                    ? <div style={{ fontWeight: 600 }}>{r.name} <span className="small muted" style={{ fontWeight: 400 }}>· {r.email}</span></div>
+                  {u
+                    ? <div style={{ fontWeight: 600 }}>{u.name} <span className="small muted" style={{ fontWeight: 400 }}>· {u.email}</span></div>
                     : <div style={{ fontWeight: 600 }}>Message from the staff login page</div>}
+                  {u && chosen === r.userId && r.matchedBy && <div className="small" style={{ color: r.matchedBy === 'email' ? 'var(--forest)' : '#7A5200' }}>{r.matchedBy === 'email' ? 'Recognised from the email last used to sign in on that device' : 'Found from the name in the message: check it is the right person'}</div>}
                   {r.note && <div style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>"{r.note}"</div>}
                   <div className="small muted" style={{ marginTop: 4 }}>Sent {ago(r.at)} from {r.device}{r.ip ? `, IP ${r.ip}` : ''}</div>
                 </div>
                 <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                  {!r.userId && (
-                    <select className="input" aria-label="Which staff account is this?" style={{ minHeight: 34, fontSize: 13, maxWidth: 240 }} value={pick[r.id] || ''} onChange={(e) => setPick({ ...pick, [r.id]: e.target.value })}>
+                  {(
+                    <select className="input" aria-label="Which staff account is this?" style={{ minHeight: 34, fontSize: 13, maxWidth: 240 }} value={chosen || ''} onChange={(e) => setPick({ ...pick, [r.id]: e.target.value })}>
                       <option value="">Which account is this?</option>
                       {items.filter((x) => !(x.role === 'admin' && me.role !== 'admin')).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.email})</option>)}
                     </select>
                   )}
                   {u && !locked ? <button className="mini primary" onClick={() => openReset(u, r.id)}>Set new password</button>
-                    : r.userId ? <span className="small muted">Only the admin can reset this account</span> : null}
+                    : u ? <span className="small muted">Only the admin can reset this account</span> : null}
                   <button className="mini text" onClick={() => dismiss(r)} title="Remove this request without changing a password">Dismiss</button>
                 </div>
               </div>
