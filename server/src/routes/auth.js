@@ -118,7 +118,8 @@ router.post('/admin/login', loginLimiter, asyncHandler(async (req, res) => {
   const token = crypto.randomBytes(32).toString('base64url');
   const key = crypto.randomBytes(32).toString('base64url');
   const device = deviceName(req.get('user-agent'));
-  const ip = String(req.ip || '').replace(/^::ffff:/, '').slice(0, 80);
+  const rawIp = String(req.ip || '').replace(/^::ffff:/, '').slice(0, 80);
+  const ip = rawIp === '::1' || rawIp === '127.0.0.1' ? `${rawIp} (this computer)` : rawIp || 'unknown';
   const reqDoc = await LoginRequest.create({
     user: user._id, tokenHash: sha(token), keyHash: sha(key), ip, device,
     expiresAt: new Date(Date.now() + APPROVE_MINUTES * 60 * 1000)
@@ -128,15 +129,19 @@ router.post('/admin/login', loginLimiter, asyncHandler(async (req, res) => {
   const when = fmtTime(new Date());
   await sendMail({
     to: user.email,
-    subject: 'Approve your Woods Clinic admin sign-in',
-    text: `Someone just entered your admin password.\n\nWhen: ${when}\nDevice: ${device}\nIP address: ${ip}\n\nWas this you? Open this link to approve or deny the sign-in (it expires in ${APPROVE_MINUTES} minutes):\n${link}\n\nIf this was not you, choose Deny and change your password straight away.`,
+    subject: `Approve admin sign-in from IP ${ip}`,
+    text: `Someone just entered your admin password.\n\nIP ADDRESS: ${ip}\nWhen: ${when}\nDevice: ${device}\n\nWas this you? Open this link to approve or deny the sign-in (it expires in ${APPROVE_MINUTES} minutes):\n${link}\n\nIf this was not you, choose Deny and change your password straight away.`,
     html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1F3A1F">
   <h2 style="margin:0 0 12px">Approve admin sign-in?</h2>
   <p>Someone just entered your Woods Clinic admin password.</p>
+  <div style="margin:16px 0;padding:14px 18px;border-radius:14px;background:#EEF7E4;border:1px solid #C9E3B0">
+    <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#4A6B4A">Signing in from IP address</div>
+    <div style="font-size:24px;font-weight:bold;font-family:Consolas,monospace;color:#1F3A1F;margin-top:4px">${esc(ip)}</div>
+    <div style="font-size:13px;color:#4A6B4A;margin-top:4px">The sign-in page shows the same IP address. Approve only if they match.</div>
+  </div>
   <table style="border-collapse:collapse;margin:12px 0;font-size:14px">
     <tr><td style="padding:4px 16px 4px 0;color:#666">When</td><td><b>${esc(when)}</b></td></tr>
     <tr><td style="padding:4px 16px 4px 0;color:#666">Device</td><td><b>${esc(device)}</b></td></tr>
-    <tr><td style="padding:4px 16px 4px 0;color:#666">IP address</td><td><b>${esc(ip)}</b></td></tr>
   </table>
   <p style="margin:20px 0">
     <a href="${esc(link)}&d=approve" style="background:#2E6B2E;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold;display:inline-block;margin:0 8px 8px 0">Yes, it's me: Approve</a>
@@ -145,7 +150,7 @@ router.post('/admin/login', loginLimiter, asyncHandler(async (req, res) => {
   <p style="font-size:13px;color:#666">The link expires in ${APPROVE_MINUTES} minutes and works once. If this was not you, choose <b>Deny</b> and change your password straight away.</p>
 </div>`
   });
-  res.json({ pending: true, request: String(reqDoc._id), key, email: maskEmail(user.email), expiresIn: APPROVE_MINUTES * 60 });
+  res.json({ pending: true, request: String(reqDoc._id), key, email: maskEmail(user.email), ip, device, expiresIn: APPROVE_MINUTES * 60 });
 }));
 
 async function findRequest(id) {

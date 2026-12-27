@@ -85,7 +85,7 @@ export function AdminLogin() {
     try {
       const d = await api('/auth/admin/login', { method: 'POST', body: { email: f.email, password: f.password }, seal: ['password'] });
       done.current = false;
-      setWait({ request: d.request, key: d.key, email: d.email, until: Date.now() + d.expiresIn * 1000 });
+      setWait({ request: d.request, key: d.key, email: d.email, ip: d.ip, device: d.device, until: Date.now() + d.expiresIn * 1000 });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -137,6 +137,11 @@ export function AdminLogin() {
             <div className="approve-icon" aria-hidden="true"><Icon name="mail" size={28} /></div>
             <h1 style={{ fontSize: 28 }}>Check your email</h1>
             <p className="muted">We sent an approval email to <b>{wait.email}</b>. Open it on any device and tap <b>Approve</b>. This page signs you in by itself.</p>
+            <dl className="approve-facts">
+              <dt>Your IP address</dt><dd>{wait.ip}</dd>
+              <dt>Device</dt><dd>{wait.device}</dd>
+            </dl>
+            <p className="small muted" style={{ marginTop: -4 }}>The email shows the same IP address. Approve only if they match.</p>
             <div className="row" style={{ gap: 10, alignItems: 'center' }}><span className="spin" aria-hidden="true" /><span className="small muted">Waiting for approval… link expires in {mm}</span></div>
             <p className="small muted">No email? Check the spam folder, or <button type="button" className="mini text" onClick={start} disabled={busy}>send it again</button>.</p>
             <button type="button" className="mini text" onClick={() => { setWait(null); setF({ ...f, password: '' }); }}>← Cancel and use a different account</button>
