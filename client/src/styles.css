@@ -216,7 +216,7 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; }
 .booking { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
 .booking .side { flex: 1 1 320px; background: var(--forest); color: #fff; border-radius: 28px; padding: 32px; display: flex; flex-direction: column; gap: 18px; }
 .booking .side h2 { color: #fff; }
-.booking .main { flex: 2 1 520px; background: #fff; border: 1px solid #ECEADF; border-radius: 28px; padding: clamp(20px, 3vw, 32px); display: flex; flex-direction: column; gap: 18px; }
+.booking .main { flex: 2 1 520px; background: #fff; border: 1px solid #ECEADF; border-radius: 28px; padding: clamp(20px, 3vw, 32px); display: flex; flex-direction: column; gap: 18px; scroll-margin-top: 96px; }
 
 /* ---------- Blog ---------- */
 .post-card { display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; background: #fff; border: 1px solid #ECEADF; text-decoration: none; color: var(--text); height: 100%; }

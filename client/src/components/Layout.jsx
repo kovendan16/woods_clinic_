@@ -163,12 +163,24 @@ export function Footer() {
   );
 }
 
+/**
+ * The element for #id. For #book on phones, where the green intro box sits above the form,
+ * this is the form itself, so people land on the first field instead of scrolling past the intro.
+ */
+function hashTarget(id) {
+  const el = document.getElementById(id);
+  if (id !== 'book' || !el) return el;
+  const side = el.querySelector('.booking .side');
+  const form = el.querySelector('.booking .main');
+  return side && form && form.getBoundingClientRect().top >= side.getBoundingClientRect().bottom ? form : el;
+}
+
 /** Scrolls to #hash after navigation (e.g. /about#doctors), or to the top. */
 function ScrollManager() {
   const { pathname, hash, key } = useLocation();
   useEffect(() => {
     if (hash) {
-      const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+      const t = setTimeout(() => hashTarget(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
       return () => clearTimeout(t);
     }
     window.scrollTo(0, 0);
