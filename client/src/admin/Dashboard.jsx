@@ -33,8 +33,13 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState('today');
   const [hour, setHour] = useState(new Date().getHours());
+  const [resets, setResets] = useState([]); // staff "forgot password" requests waiting for the admin
+  const canStaff = can(user, 'staff');
 
-  const load = useCallback(() => api(`/admin/stats?today=${todayISO()}`).then(setD).catch((e) => setError(e.message)), []);
+  const load = useCallback(() => {
+    if (canStaff) api('/users/reset-requests').then((r) => setResets(r.items)).catch(() => {});
+    return api(`/admin/stats?today=${todayISO()}`).then(setD).catch((e) => setError(e.message));
+  }, [canStaff]);
   useEffect(() => { load(); }, [load]);
   // Keep "Now / Next" and new requests fresh while the dashboard stays open.
   useEffect(() => {
@@ -101,6 +106,25 @@ export default function Dashboard() {
     <>
       <PageHead title={`${hello}, ${user.name.split(' ').slice(0, 2).join(' ')}`} text={`${formatDate(todayISO())} · here is what is happening at the clinic.`} />
       {error && <div className="error-box">{error}</div>}
+      {resets.length > 0 && (
+        <div className="panel pad stack reset-requests" style={{ gap: 10 }} role="region" aria-label="Password reset requests">
+          <div className="row" style={{ gap: 10, justifyContent: 'space-between' }}>
+            <div className="row" style={{ gap: 10 }}><Icon name="shield" size={18} /><strong>Password reset requests ({resets.length})</strong></div>
+            <Link to="/admin/staff" className="mini">Open Staff page</Link>
+          </div>
+          {resets.slice(0, 5).map((r) => (
+            <div key={r.id} className="reset-req">
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{r.name ? <>{r.name} <span className="small muted" style={{ fontWeight: 400 }}>· {r.email}</span></> : 'Message from the staff login page'}</div>
+                {r.note && <div style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>"{r.note}"</div>}
+                <div className="small muted" style={{ marginTop: 4 }}>{new Date(r.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {r.device}</div>
+              </div>
+              <Link className="mini primary" style={{ flex: 'none' }} to={r.userId ? `/admin/staff?reset=${r.userId}` : `/admin/staff?request=${r.id}`}>Set new password</Link>
+            </div>
+          ))}
+          {resets.length > 5 && <p className="small muted" style={{ margin: 0 }}>And {resets.length - 5} more on the Staff page.</p>}
+        </div>
+      )}
       <div className="stat-grid">
         {stats.map(([label, v, ic, bg, fg, to]) => (
           <Link key={label} to={to} className="panel stat" style={{ textDecoration: 'none', color: 'inherit' }}>
