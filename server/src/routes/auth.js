@@ -84,6 +84,8 @@ function ipOf(req) {
  * Staff "Forgot password?": the person enters their registered email or name (and an optional message).
  * A match goes to the admin dashboard (bell, push, dashboard and Staff page) to set a new password;
  * no match is refused on the page. The limit of 5 tries an hour per IP stops anyone guessing names.
+ * Admin accounts are never matched (answered exactly like an unknown email): an admin password is only
+ * reset by another admin on the Staff page, or by the site owner with `npm run reset-admin` on the server.
  */
 router.post('/forgot-password', forgotLimiter, asyncHandler(async (req, res) => {
   const txt = (v, n) => stripTags(typeof v === 'string' ? v : '').trim().slice(0, n);
@@ -93,11 +95,11 @@ router.post('/forgot-password', forgotLimiter, asyncHandler(async (req, res) => 
   let user = null;
   let matchedBy;
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who)) {
-    user = await User.findOne({ email: who.toLowerCase(), active: true });
+    user = await User.findOne({ email: who.toLowerCase(), active: true, role: { $ne: 'admin' } });
     if (user) matchedBy = 'email';
   } else {
     const norm = (n) => n.toLowerCase().replace(/^(dr|mr|mrs|ms|miss)\.?\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
-    const same = (await User.find({ active: true }).select('name').lean()).filter((u) => norm(u.name) === norm(who));
+    const same = (await User.find({ active: true, role: { $ne: 'admin' } }).select('name').lean()).filter((u) => norm(u.name) === norm(who));
     if (same.length === 1) { user = await User.findById(same[0]._id); matchedBy = 'name'; }
   }
   // Only a registered email or name sends a request; anything else is answered on the page and the admin is not bothered.
