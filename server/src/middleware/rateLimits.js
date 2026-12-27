@@ -52,7 +52,7 @@ class MongoStore {
  * shared: keep the count in MongoDB (default). If the database cannot be reached the request
  * is let through rather than blocking the site.
  */
-export function limiter({ name, minutes = 15, limit, message, shared = true, skip }) {
+export function limiter({ name, minutes = 15, limit, message, shared = true, skip, onlyFailures = false }) {
   return rateLimit({
     windowMs: minutes * 60 * 1000,
     limit,
@@ -60,6 +60,7 @@ export function limiter({ name, minutes = 15, limit, message, shared = true, ski
     legacyHeaders: false,
     passOnStoreError: true,
     skip,
+    skipSuccessfulRequests: onlyFailures, // count only answers with an error (e.g. a wrong password)
     store: shared ? new MongoStore(name) : undefined,
     message: { error: message || 'Too many requests. Please wait a few minutes and try again.' }
   });
@@ -92,7 +93,10 @@ export const writeLimiter = limiter({
   message: 'Too many changes in a short time. Please wait a few minutes and try again.'
 });
 
-export const loginLimiter = limiter({ name: 'login', limit: 20, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
+/** Sign-in: at most 5 wrong tries per IP address in 15 minutes (a correct sign-in does not count). */
+export const loginLimiter = limiter({ name: 'login', limit: 5, onlyFailures: true, message: 'Too many wrong sign-in attempts. Please wait 15 minutes and try again.' });
+/** Opening and answering the admin approval email link. */
+export const approveLimiter = limiter({ name: 'approve', limit: 20, message: 'Too many requests. Please wait 15 minutes and try again.' });
 export const loginKeyLimiter = limiter({ name: 'loginkey', limit: 120, message: 'Too many requests. Please wait a few minutes.' });
 export const bookingLimiter = limiter({ name: 'booking', minutes: 60, limit: 10, message: 'Too many requests. Please call or WhatsApp the clinic instead.' });
 export const joinLimiter = limiter({ name: 'join', limit: 60, message: 'Too many attempts. Please wait a few minutes and try again.' });

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { forgotLimiter, loginKeyLimiter, loginLimiter, passwordLimiter, statusLimiter } from '../middleware/rateLimits.js';
+import { approveLimiter, forgotLimiter, loginKeyLimiter, loginLimiter, passwordLimiter, statusLimiter } from '../middleware/rateLimits.js';
 import { User } from '../models/User.js';
 import { asyncHandler, HttpError } from '../middleware/errors.js';
 import { clearSession, issueSession, requireAuth } from '../middleware/auth.js';
@@ -62,12 +62,20 @@ async function passwordOk(user, password) {
   return false;
 }
 
+/** "Email or password is not correct. 3 tries left." (wrong tries left from this IP address in 15 minutes) */
+function wrongLogin(req) {
+  const left = req.rateLimit?.remaining;
+  if (typeof left !== 'number') return 'Email or password is not correct.';
+  if (left <= 0) return 'Email or password is not correct. That was the last try: please wait 15 minutes before trying again.';
+  return `Email or password is not correct. ${left} ${left === 1 ? 'try' : 'tries'} left.`;
+}
+
 /** Staff login: doctors, reception, editors. Admins use /admin/login. */
 router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
   const user = await findWithPassword(email);
   const ok = await passwordOk(user, password);
-  if (!ok || !user.active) return res.status(401).json({ error: 'Email or password is not correct.' });
+  if (!ok || !user.active) return res.status(401).json({ error: wrongLogin(req) });
   if (user.role === 'admin') return res.status(403).json({ error: 'Admins sign in on the admin login page.', adminLogin: true });
   user.lastLoginAt = new Date();
   await user.save();
@@ -153,7 +161,7 @@ router.post('/admin/login', loginLimiter, asyncHandler(async (req, res) => {
   const ok = await passwordOk(user, password);
   if (!ok || !user.active || user.role !== 'admin') {
     if (ok && user.role !== 'admin') await user.save();
-    return res.status(401).json({ error: 'Email or password is not correct.' });
+    return res.status(401).json({ error: wrongLogin(req) });
   }
   await user.save(); // clears the wrong-password count
 
@@ -223,7 +231,7 @@ router.post('/admin/login/status', statusLimiter, asyncHandler(async (req, res) 
 }));
 
 /** Approval page (opened from the email, usually on the phone): what is being approved. */
-router.get('/admin/approve', loginLimiter, asyncHandler(async (req, res) => {
+router.get('/admin/approve', approveLimiter, asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const r = await findRequest(req.query.r);
   if (!r || !sameHash(r.tokenHash, sha(req.query.t))) return res.status(410).json({ error: 'This link has expired or was already used. Sign in again to get a new email.' });
@@ -232,7 +240,7 @@ router.get('/admin/approve', loginLimiter, asyncHandler(async (req, res) => {
 }));
 
 /** Approve or deny (a button press on the approval page, so email link scanners cannot approve by opening the link). */
-router.post('/admin/approve', loginLimiter, asyncHandler(async (req, res) => {
+router.post('/admin/approve', approveLimiter, asyncHandler(async (req, res) => {
   const { r: id, t, decision } = req.body || {};
   if (!['approve', 'deny'].includes(decision)) throw new HttpError(400, 'Choose approve or deny.');
   const r = await findRequest(id);
