@@ -12,7 +12,13 @@ import rateLimit from 'express-rate-limit';
 
 /** express-rate-limit store that counts in MongoDB, so every server copy shares the same count. */
 class MongoStore {
-  constructor(name) { this.name = name; this.localKeys = false; }
+  constructor(name) {
+    this.name = name;
+    this.localKeys = false;
+    // Tells express-rate-limit each limit has its own counts, so two limits on one request (e.g. "write"
+    // and "login") are not reported as the same count going up twice (ERR_ERL_DOUBLE_COUNT).
+    this.prefix = `${name}:`;
+  }
 
   init(options) { this.windowMs = options.windowMs; }
 
