@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { api } from '../api.js';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icons.jsx';
@@ -43,11 +43,19 @@ const STORIES = [
 
 export default function Home() {
   useTitle('');
+  /** Moves the stories strip by one card. */
+  const scrollStories = (dir) => {
+    const el = strip.current; const card = el?.firstElementChild;
+    if (!el || !card) return;
+    el.scrollBy({ left: dir * (card.getBoundingClientRect().width + 18), behavior: 'smooth' });
+  };
   const [cond, setCond] = useState(0);
   const strip = useRef(null);
   // Patient reviews approved in the admin portal come first, then the Google reviews.
   const [reviews, setReviews] = useState([]);
   useEffect(() => { api('/reviews').then((d) => setReviews(d.items.map((r) => ({ ...r, id: `r-${r.id}`, patient: true })))).catch(() => {}); }, []);
+  // New cards are added in front, so the browser would keep the old first card in view: start from the beginning.
+  useLayoutEffect(() => { if (reviews.length && strip.current) strip.current.scrollLeft = 0; }, [reviews]);
   const main = SERVICES.filter((s) => s.main);
   const other = SERVICES.filter((s) => !s.main);
   const c = CONDITIONS[cond];
@@ -213,11 +221,11 @@ export default function Home() {
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
             <div><div className="eyebrow">Patient stories</div><h2 className="h2" style={{ marginTop: 14 }}>Stories of Care. Experiences That Matter.</h2></div>
             <div className="row" style={{ gap: 8 }}>
-              <button className="mini" aria-label="Previous stories" onClick={() => strip.current?.scrollBy({ left: -360, behavior: 'smooth' })}>‹</button>
-              <button className="mini primary" aria-label="Next stories" onClick={() => strip.current?.scrollBy({ left: 360, behavior: 'smooth' })}>›</button>
+              <button className="mini" aria-label="Previous stories" onClick={() => scrollStories(-1)}>‹</button>
+              <button className="mini primary" aria-label="Next stories" onClick={() => scrollStories(1)}>›</button>
             </div>
           </div>
-          <div ref={strip} className="video-strip" style={{ gridAutoColumns: 'minmax(min(320px, 85%), 1fr)' }}>
+          <div ref={strip} className="story-strip">
             {[...reviews, ...STORIES].map((s) => (
               <figure key={s.id} className="card" style={{ margin: 0, padding: 26, background: 'var(--ivory)', display: 'flex', flexDirection: 'column', gap: 18 }}>
                 <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
@@ -225,8 +233,10 @@ export default function Home() {
                   <span aria-label={`${s.rating || 5} out of 5 stars`} style={{ color: '#F5B301', fontSize: 18, letterSpacing: 2 }}>{'★'.repeat(s.rating || 5)}<span style={{ color: '#E2DFD2' }}>{'★'.repeat(5 - (s.rating || 5))}</span></span>
                 </div>
                 <StoryText text={s.text} />
-                <figcaption className="row" style={{ gap: 12, paddingTop: 16, borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
-                  <span><strong>{s.name}</strong><br />{s.patient ? <span className="small muted">Patient review · {new Date(s.at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span> : <a className="small muted" href={CLINIC.reviews} target="_blank" rel="noreferrer">Google review</a>}</span>{s.service && <span className="chip">{s.service}</span>}
+                <figcaption className="story-foot">
+                  <strong>{s.name}</strong>
+                  {s.patient ? <span className="small muted">Patient review · {new Date(s.at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span> : <a className="small muted" href={CLINIC.reviews} target="_blank" rel="noreferrer">Google review</a>}
+                  {s.service && <span className="chip">{s.service}</span>}
                 </figcaption>
               </figure>
             ))}
