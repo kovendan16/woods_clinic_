@@ -177,6 +177,8 @@ p { margin: 0; }
 /* Stories: 3 whole cards on desktop, 2 on tablets, 1 (with a peek) on phones; arrows instead of a scrollbar */
 .story-strip { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 3); gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; align-items: stretch; }
 .story-strip::-webkit-scrollbar { display: none; }
+.fb-pager { gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.fb-pager .small { margin-left: 6px; }
 .story-strip > * { scroll-snap-align: start; min-width: 0; }
 .story-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 16px; border-top: 1px solid var(--line); min-height: 104px; }
 .story-foot .chip { margin-top: auto; }

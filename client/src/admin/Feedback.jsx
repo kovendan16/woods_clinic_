@@ -7,7 +7,7 @@ import { SERVICES } from '../data/site.js';
 
 const VIEWS = [
   ['pending', 'Waiting for review', 'New feedback from patients. Approve it to show it in the testimonials on the website, or hide it.'],
-  ['approved', 'On the website', 'Shown in the testimonials section on the home page.'],
+  ['approved', 'On the website', 'Shown in the testimonials section on the home page. Only the 5 newest appear on the website; older ones stay here.'],
   ['hidden', 'Hidden', 'Kept for the clinic only; not shown on the website.']
 ];
 
@@ -71,12 +71,21 @@ function NewLink({ onClose }) {
   );
 }
 
+/** Feedback cards per page in the admin list. */
+const PER_PAGE = 5;
+
 export default function Feedback() {
   const toast = useToast();
   const [view, setView] = useState('pending');
   const [data, setData] = useState({ items: [], counts: {} });
   const [loading, setLoading] = useState(true);
   const [making, setMaking] = useState(false);
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(data.items.length / PER_PAGE));
+  const shown = data.items.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  useEffect(() => { setPage(1); }, [view]);
+  // After an approve or delete empties the last page, step back to one that has items.
+  useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -123,7 +132,7 @@ export default function Feedback() {
         <div className="panel pad muted">{view === 'pending' ? 'No new feedback. Create a link and send it to a patient after their visit.' : 'Nothing here yet.'}</div>
       ) : (
         <div className="fb-list">
-          {data.items.map((r) => (
+          {shown.map((r) => (
             <article key={r.id} className="panel pad stack fb-item" style={{ gap: 10 }}>
               <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
                 <span style={{ color: '#F5B301', fontSize: 20, letterSpacing: 2 }} aria-label={`${r.rating} out of 5 stars`}>{stars(r.rating)}</span>
@@ -146,6 +155,16 @@ export default function Feedback() {
             </article>
           ))}
         </div>
+      )}
+      {pages > 1 && (
+        <nav className="row fb-pager" aria-label="Feedback pages">
+          <button className="mini" disabled={page === 1} onClick={() => setPage(page - 1)}>‹ Previous</button>
+          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+            <button key={n} className={`mini${n === page ? ' primary' : ''}`} aria-current={n === page ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>
+          ))}
+          <button className="mini" disabled={page === pages} onClick={() => setPage(page + 1)}>Next ›</button>
+          <span className="small muted">{(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, data.items.length)} of {data.items.length}</span>
+        </nav>
       )}
     </>
   );

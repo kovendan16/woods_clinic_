@@ -21,8 +21,11 @@ const feedbackLimiter = limiter({ name: 'feedback', minutes: 60, limit: 10, mess
 const publicReview = (r) => ({ id: String(r._id), name: r.name, rating: r.rating, text: r.text, service: r.service || '', at: r.createdAt });
 
 /** Approved reviews for the testimonials on the website (newest first). */
+/** The website shows only the newest approved reviews. */
+const PUBLIC_LIMIT = 5;
+
 router.get('/', asyncHandler(async (req, res) => {
-  const list = await Review.find({ status: 'approved', publish: true }).sort({ createdAt: -1 }).limit(30).lean();
+  const list = await Review.find({ status: 'approved', publish: true }).sort({ createdAt: -1 }).limit(PUBLIC_LIMIT).lean();
   res.set('Cache-Control', 'public, max-age=60');
   res.json({ items: list.map(publicReview) });
 }));
