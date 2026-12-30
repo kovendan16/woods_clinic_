@@ -23,6 +23,8 @@ import Staff from './admin/Staff.jsx';
 import SeoSettings from './admin/SeoSettings.jsx';
 import BookingFormEditor from './admin/BookingFormEditor.jsx';
 import FollowUps from './admin/FollowUps.jsx';
+import FeedbackAdmin from './admin/Feedback.jsx';
+import Feedback from './pages/Feedback.jsx';
 import NetworkStatus from './components/NetworkStatus.jsx';
 import Meet from './pages/Meet.jsx';
 
@@ -41,6 +43,7 @@ export default function App() {
           <Route path="contact" element={<Contact />} />
           <Route path="privacy-policy" element={<Privacy />} />
           <Route path="terms-and-conditions" element={<Terms />} />
+          <Route path="feedback/:token" element={<Feedback />} />
           <Route path="blog" element={<Blog />} />
           <Route path="blog/category/:category" element={<Blog />} />
           <Route path="blog/:slug" element={<BlogPost />} />
@@ -65,6 +68,7 @@ export default function App() {
           <Route path="staff" element={<RequireStaff perm="staff"><Staff /></RequireStaff>} />
           <Route path="seo" element={<RequireStaff perm="settings"><SeoSettings /></RequireStaff>} />
           <Route path="follow-ups" element={<RequireStaff perm="appointments"><FollowUps /></RequireStaff>} />
+          <Route path="feedback" element={<RequireStaff perm="appointments"><FeedbackAdmin /></RequireStaff>} />
           <Route path="booking-form" element={<RequireStaff perm="settings"><BookingFormEditor /></RequireStaff>} />
         </Route>
         </Route>

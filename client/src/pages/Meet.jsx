@@ -8,6 +8,24 @@ import { CLINIC, IMG } from '../data/site.js';
  * Browsers connect directly to each other; the server only relays the handshake by polling.
  */
 const fmtTime = (d) => new Date(d).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+// ---- Files in the chat: sent straight to the people in the call (not stored on the server)
+const MAX_FILE = 15 * 1024 * 1024; // 15 MB
+const FILE_TYPES = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt', 'ppt', 'pptx', 'mp3', 'm4a', 'mp4', 'mov'];
+const ACCEPT = FILE_TYPES.map((x) => `.${x}`).join(',');
+const CHUNK = 16 * 1024;
+const extOf = (n) => (String(n).toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '';
+const safeName = (n) => String(n || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(-120);
+const isImage = (n) => ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(extOf(n));
+const fileSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+/** Why a file cannot be sent, or '' when it can. */
+function fileProblem(file) {
+  if (!FILE_TYPES.includes(extOf(file.name))) return `${file.name}: this type of file cannot be sent. Use PDF, images, Word, Excel, text, audio or video.`;
+  if (file.size > MAX_FILE) return `${file.name} is ${fileSize(file.size)}. Files can be up to 15 MB.`;
+  if (!file.size) return `${file.name} is empty.`;
+  return '';
+}
+const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', txt: 'text/plain', csv: 'text/csv' };
+
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 const PATHS = {
@@ -22,7 +40,9 @@ const PATHS = {
   out: 'M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.89 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z',
   check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
   close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
-  send: 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z'
+  send: 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z',
+  attach: 'M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z',
+  file: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z'
 };
 const I = ({ n, size = 24 }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false"><path fill="currentColor" d={PATHS[n]} /></svg>;
 
@@ -68,6 +88,8 @@ export default function Meet() {
   const [moved, setMoved] = useState(''); // the doctor moved the call to the backup link (Google Meet)
   const chatOpenRef = useRef(false);
   const chatEnd = useRef(null);
+  const fileInput = useRef(null);
+  const urls = useRef([]); // object URLs of received files, freed when leaving
 
   const me = useRef(null); // { peer, iceServers }
   const pcs = useRef({}); // id -> { pc, queue: [] }
@@ -95,6 +117,7 @@ export default function Meet() {
   }, [knocking, room, name]);
   useEffect(() => { chatOpenRef.current = chatOpen; if (chatOpen) setUnread(0); }, [chatOpen]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'end' }); }, [chat, chatOpen]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   useEffect(() => { document.title = 'Video consultation | Woods Clinic'; }, []);
 
@@ -148,7 +171,38 @@ export default function Meet() {
         if (!chatOpenRef.current) setUnread((n) => n + 1);
       } catch { /* not a chat message */ }
     };
-    pcs.current[id] = { pc, dc, queue: [], restarted: false };
+    // Files: a second pre-agreed channel, so big files do not hold up chat and camera/mic updates
+    const fc = pc.createDataChannel('files', { negotiated: true, id: 1, ordered: true });
+    fc.binaryType = 'arraybuffer';
+    fc.bufferedAmountLowThreshold = 1024 * 1024;
+    let incoming = null; // { fid, name, size, got, parts, from }
+    fc.onmessage = (e) => {
+      if (typeof e.data === 'string') {
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.type === 'file-start') {
+          const name = safeName(m.name);
+          const size = Number(m.size) || 0;
+          if (!FILE_TYPES.includes(extOf(name)) || size <= 0 || size > MAX_FILE) { incoming = { skip: true }; return; }
+          incoming = { fid: `${id}-${m.fid}`, name, size, got: 0, parts: [], from: String(m.from || 'Guest').slice(0, 60) };
+          setChat((c) => [...c.slice(-199), { id: incoming.fid, name: incoming.from, at: Date.now(), mine: false, file: { name, size, progress: 0 } }]);
+          if (!chatOpenRef.current) setUnread((n) => n + 1);
+        } else if (m.type === 'file-end' && incoming && !incoming.skip) {
+          const f = incoming; incoming = null;
+          if (f.got !== f.size) { setChat((c) => c.map((x) => (x.id === f.fid ? { ...x, file: { ...x.file, failed: true } } : x))); return; }
+          const blob = new Blob(f.parts, { type: MIME[extOf(f.name)] || 'application/octet-stream' });
+          const url = URL.createObjectURL(blob); urls.current.push(url);
+          setChat((c) => c.map((x) => (x.id === f.fid ? { ...x, file: { ...x.file, url, progress: 1 } } : x)));
+        }
+        return;
+      }
+      if (!incoming || incoming.skip) return;
+      incoming.got += e.data.byteLength;
+      if (incoming.got > MAX_FILE || incoming.got > incoming.size) { incoming.skip = true; return; }
+      incoming.parts.push(e.data);
+      const f = incoming; const pct = f.got / f.size;
+      if (Math.floor(pct * 20) !== Math.floor((f.got - e.data.byteLength) / f.size * 20)) setChat((c) => c.map((x) => (x.id === f.fid ? { ...x, file: { ...x.file, progress: pct } } : x)));
+    };
+    pcs.current[id] = { pc, dc, fc, sending: Promise.resolve(), queue: [], restarted: false };
     const src = localRef.current;
     if (src) src.getTracks().forEach((t) => pc.addTrack(t, src));
     if (screenRef.current) {
@@ -255,6 +309,43 @@ export default function Meet() {
   async function admit() {
     try { await api(`/meet/${room}/admit`, { method: 'POST' }); setKnock(null); setInfo((i) => (i ? { ...i, knock: null, state: i.state === 'early' ? 'open' : i.state } : i)); } catch (e) { setError(e.message); }
   }
+  /** Sends one file to one person, in small pieces, waiting when the connection is busy. */
+  async function sendFileTo(fc, file, fid, from, onProgress) {
+    fc.send(JSON.stringify({ type: 'file-start', fid, name: file.name, size: file.size, from }));
+    const buf = await file.arrayBuffer();
+    for (let off = 0; off < buf.byteLength; off += CHUNK) {
+      if (fc.readyState !== 'open') throw new Error('closed');
+      if (fc.bufferedAmount > 4 * 1024 * 1024) await new Promise((r) => { const go = () => { fc.removeEventListener('bufferedamountlow', go); fc.removeEventListener('close', go); r(); }; fc.addEventListener('bufferedamountlow', go); fc.addEventListener('close', go); });
+      fc.send(buf.slice(off, off + CHUNK));
+      onProgress(Math.min(1, (off + CHUNK) / buf.byteLength));
+    }
+    fc.send(JSON.stringify({ type: 'file-end', fid }));
+  }
+
+  function sendFiles(list) {
+    for (const file of list) {
+      const bad = fileProblem(file);
+      if (bad) { setError(bad); setTimeout(() => setError(''), 5000); continue; }
+      const peers = Object.values(pcs.current).filter((p) => p.fc?.readyState === 'open');
+      if (!peers.length) { setError('Nobody else is connected yet, so the file was not sent.'); setTimeout(() => setError(''), 3000); return; }
+      const fid = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const local = URL.createObjectURL(file); urls.current.push(local);
+      const cid = `me-file-${fid}`;
+      setChat((c) => [...c.slice(-199), { id: cid, name: 'You', at: Date.now(), mine: true, file: { name: safeName(file.name), size: file.size, url: local, progress: 0 } }]);
+      const from = name.trim() || info?.staff?.name || 'Guest';
+      const done = new Array(peers.length).fill(0);
+      let shown = 0;
+      peers.forEach((p, i) => {
+        // one file at a time per person, so pieces of two files never mix
+        p.sending = p.sending.then(() => sendFileTo(p.fc, file, fid, from, (v) => {
+          done[i] = v;
+          const pct = done.reduce((a, b) => a + b, 0) / done.length;
+          if (pct === 1 || pct - shown >= 0.05) { shown = pct; setChat((c) => c.map((x) => (x.id === cid ? { ...x, file: { ...x.file, progress: pct } } : x))); }
+        })).catch(() => setChat((c) => c.map((x) => (x.id === cid ? { ...x, file: { ...x.file, failed: true } } : x))));
+      });
+    }
+  }
+
   function sendChat(e) {
     e.preventDefault();
     const text = draft.trim().slice(0, 1000);
@@ -391,17 +482,29 @@ export default function Meet() {
         <aside className="mt-chat" aria-label="Chat">
           <div className="mt-chat-head"><strong>Chat</strong><button className="mt-x" onClick={() => setChatOpen(false)} aria-label="Close chat"><I n="close" size={20} /></button></div>
           <div className="mt-chat-list">
-            {chat.length === 0 && <p className="mt-chat-empty">Messages are sent directly to the people in this call and are not saved.</p>}
+            {chat.length === 0 && <p className="mt-chat-empty">Messages and files (up to 15 MB) are sent directly to the people in this call and are not saved.</p>}
             {chat.map((m) => (
               <div key={m.id} className={`mt-msg${m.mine ? ' mine' : ''}`}>
                 <span className="mt-msg-who">{m.name} · {new Date(m.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span>
-                <span className="mt-msg-text">{m.text}</span>
+                {m.file ? (
+                  <span className="mt-msg-text mt-file">
+                    {m.file.url && isImage(m.file.name) && <a href={m.file.url} download={m.file.name}><img src={m.file.url} alt={m.file.name} className="mt-file-img" /></a>}
+                    <span className="mt-file-row">
+                      <I n="file" size={20} />
+                      <span className="mt-file-meta"><span className="mt-file-name">{m.file.name}</span><span className="mt-file-size">{fileSize(m.file.size)}{m.file.failed ? ' · not sent' : m.file.progress < 1 ? ` · ${m.mine ? 'sending' : 'receiving'} ${Math.round((m.file.progress || 0) * 100)}%` : ''}</span></span>
+                      {m.file.url && (!m.mine || m.file.progress >= 1) && !m.file.failed && <a className="mt-file-dl" href={m.file.url} download={m.file.name} aria-label={`Download ${m.file.name}`}>Save</a>}
+                    </span>
+                    {m.file.progress < 1 && !m.file.failed && <span className="mt-file-bar"><span style={{ width: `${Math.round((m.file.progress || 0) * 100)}%` }} /></span>}
+                  </span>
+                ) : <span className="mt-msg-text">{m.text}</span>}
               </div>
             ))}
             <div ref={chatEnd} />
           </div>
           {error && <p className="mt-chat-err">{error}</p>}
           <form className="mt-chat-form" onSubmit={sendChat}>
+            <input ref={fileInput} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
+            <button type="button" className="mt-attach" onClick={() => fileInput.current?.click()} aria-label="Attach a file (up to 15 MB)" title="Attach a file (up to 15 MB)"><I n="attach" size={22} /></button>
             <input className="mt-input" value={draft} maxLength={1000} onChange={(e) => setDraft(e.target.value)} placeholder="Type a message" aria-label="Message" autoFocus />
             <button className="mt-send" disabled={!draft.trim()} aria-label="Send message"><I n="send" size={20} /></button>
           </form>

@@ -56,6 +56,10 @@ async function metaFor(urlPath, s) {
   if (/^\/(admin|staff)(\/|$)/.test(clean)) {
     robots = 'noindex, nofollow';
     title = 'Woods Clinic staff area';
+  } else if (/^\/feedback(\/|$)/.test(clean)) {
+    robots = 'noindex, nofollow';
+    title = 'Share your feedback | Woods Clinic';
+    desc = 'Tell Woods Clinic about your experience.';
   } else if (/^\/meet(\/|$)/.test(clean)) {
     robots = 'noindex, nofollow';
     title = 'Video consultation | Woods Clinic';

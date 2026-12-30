@@ -11,6 +11,7 @@ const ITEMS = [
   ['/admin', 'Dashboard', 'dash', null, true],
   ['/admin/appointments', 'Appointments', 'calendar', 'appointments'],
   ['/admin/follow-ups', 'Follow-ups', 'clock', 'appointments'],
+  ['/admin/feedback', 'Patient feedback', 'star', 'appointments'],
   ['/admin/booking-form', 'Booking form', 'form', 'settings'],
   ['/admin/posts', 'Blog posts', 'blog', 'blog'],
   ['/admin/categories', 'Blog categories', 'tag', 'categories'],
@@ -32,7 +33,7 @@ function Shell() {
   const { user, logout } = useAuth();
   const { summary } = useNotify();
   // Live counts next to sidebar items: [count, red?]
-  const badge = { '/admin/appointments': [summary.newBookings, true], '/admin/follow-ups': [summary.overdueFollowUps, true] };
+  const badge = { '/admin/appointments': [summary.newBookings, true], '/admin/follow-ups': [summary.overdueFollowUps, true], '/admin/feedback': [summary.pendingReviews, true] };
   const nav = useNavigate();
   const visible = ITEMS.filter(([, , , perm]) => !perm || (perm === 'admin' ? user.role === 'admin' : can(user, perm)));
   // Phone / small screens: the sidebar is a slide-in menu behind a hamburger button.
@@ -45,7 +46,7 @@ function Shell() {
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [menuOpen]);
-  const alerts = (summary.newBookings || 0) + (summary.overdueFollowUps || 0);
+  const alerts = (summary.newBookings || 0) + (summary.overdueFollowUps || 0) + (summary.pendingReviews || 0);
 
   return (
     <>

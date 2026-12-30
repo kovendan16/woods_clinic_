@@ -3,6 +3,7 @@ import Icon from '../components/Icons.jsx';
 import { api, formatDate } from '../api.js';
 import { Status, useToast } from './ui.jsx';
 import { afterWhatsapp } from './whatsapp.js';
+import { feedbackUrl, feedbackWhatsapp } from './Feedback.jsx';
 import TimeSelect from '../components/TimeSelect.jsx';
 import { VideoCard, fmtDateTime } from './MeetingTools.jsx';
 import { ageGender, genderOptions, serviceOptions, todayISO as today } from '../components/booking.js';
@@ -45,6 +46,16 @@ export default function AppointmentDetails({ a, user, form, onChanged }) {
       afterWhatsapp(r, toast);
       onChanged();
     } catch (err) { toast(err.message); } finally { setSendingWa(false); }
+  }
+  // A one-time feedback link for this patient, opened in WhatsApp with the message written.
+  async function askFeedback() {
+    const win = window.open('', '_blank'); // opened now, so the pop-up blocker allows it
+    try {
+      const d = await api('/reviews/links', { method: 'POST', body: { appointment: a.id } });
+      const url = feedbackWhatsapp(feedbackUrl(d.token), d.name, d.whatsappNumber);
+      if (win) win.location.href = url; else window.location.href = url;
+      toast('Feedback link ready: press Send in WhatsApp');
+    } catch (err) { win?.close(); toast(err.message); }
   }
   async function saveEdit(e) {
     e.preventDefault();
@@ -200,6 +211,9 @@ export default function AppointmentDetails({ a, user, form, onChanged }) {
                     ? <span style={{ color: 'var(--danger)' }} title={a.whatsapp.confirmError}>Automatic send failed</span>
                     : <span className="muted">{a.status === 'Confirmed' ? 'Not sent automatically' : 'Sent when the appointment is confirmed'}</span>}
               </div>
+              {a.status === 'Completed' && (
+                <button className="mini" style={{ marginTop: 6, marginRight: 6 }} onClick={askFeedback} title="Send the patient a link to rate their visit">★ Ask for feedback</button>
+              )}
               {a.status === 'Confirmed' && (
                 <button className="mini" style={{ marginTop: 6 }} disabled={sendingWa} onClick={sendWhatsapp}>
                   {sendingWa ? 'Sending…' : a.whatsapp?.confirmSentAt ? 'Resend on WhatsApp' : 'Send on WhatsApp'}

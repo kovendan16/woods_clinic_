@@ -2,6 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { Notification } from '../models/Notification.js';
 import { Appointment } from '../models/Appointment.js';
+import { Review } from '../models/Review.js';
 import { PERMISSIONS } from '../models/User.js';
 import { asyncHandler } from '../middleware/errors.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -27,11 +28,12 @@ router.get('/summary', asyncHandler(async (req, res) => {
   ]);
   const out = { unread, latest, newBookings };
   if (req.user.can('appointments')) {
-    const [pending, overdueFollowUps] = await Promise.all([
+    const [pending, overdueFollowUps, pendingReviews] = await Promise.all([
       Appointment.countDocuments({ status: 'Pending' }),
-      Appointment.countDocuments({ followUpOf: { $exists: true, $ne: null }, status: { $in: ['Pending', 'Confirmed'] }, date: { $lt: today } })
+      Appointment.countDocuments({ followUpOf: { $exists: true, $ne: null }, status: { $in: ['Pending', 'Confirmed'] }, date: { $lt: today } }),
+      Review.countDocuments({ status: 'pending' })
     ]);
-    Object.assign(out, { pending, overdueFollowUps });
+    Object.assign(out, { pending, overdueFollowUps, pendingReviews });
   }
   res.json(out);
 }));
